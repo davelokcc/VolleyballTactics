@@ -384,10 +384,10 @@
       <!-- 套用接發球 & 一鍵轉位按鈕 -->
       <div class="grid grid-cols-2 gap-1.5 pt-1">
         <button id="applyPresetBtn" class="py-2.5 px-2 rounded-xl bg-white hover:bg-zinc-200 text-black text-xs font-extrabold transition active:scale-[0.98] min-h-[44px]">
+      <!-- 套用接發球按鈕 -->
+      <div class="pt-1">
+        <button id="applyPresetBtn" class="w-full py-2.5 px-2 rounded-xl bg-white hover:bg-zinc-200 text-black text-xs font-extrabold transition active:scale-[0.98] min-h-[44px]">
           套用預設企位
-        </button>
-        <button id="transitionBtn" class="py-2.5 px-2 rounded-xl bg-gradient-to-r from-emerald-400 to-teal-400 hover:brightness-105 text-zinc-950 text-xs font-extrabold transition active:scale-[0.98] min-h-[44px]">
-          轉位 → 進攻/防守
         </button>
       </div>
     </section>
@@ -403,10 +403,6 @@
         <label class="flex items-center justify-between p-2.5 rounded-xl bg-white/[0.04] border border-white/10 cursor-pointer">
           <span class="text-zinc-200">顯示輪轉連帶關係線</span>
           <input id="toggleConstraints" type="checkbox" checked class="w-4 h-4 accent-white cursor-pointer">
-        </label>
-        <label class="flex items-center justify-between p-2.5 rounded-xl bg-white/[0.04] border border-white/10 cursor-pointer">
-          <span class="text-zinc-200">顯示二傳 (S) 最短跑位箭頭</span>
-          <input id="toggleArrows" type="checkbox" checked class="w-4 h-4 accent-amber-400 cursor-pointer">
         </label>
       </div>
     </section>
@@ -475,7 +471,6 @@
     <div id="mobileRotBadge" class="w-12 h-11 rounded-xl bg-black/70 border border-white/15 text-amber-300 font-extrabold text-sm flex items-center justify-center shrink-0">R1</div>
     <button id="mobileNextRot" class="w-11 h-11 rounded-xl bg-white/10 active:bg-white/20 text-white font-bold text-sm flex items-center justify-center shrink-0">▶</button>
     <button id="mobileApplyBtn" class="flex-1 h-11 rounded-xl bg-white text-black font-extrabold text-xs active:scale-95 transition">套用企位</button>
-    <button id="mobileTransBtn" class="flex-1 h-11 rounded-xl bg-gradient-to-r from-emerald-400 to-teal-400 text-zinc-950 font-extrabold text-xs active:scale-95 transition">轉位</button>
   </nav>
 
   <!-- 編輯球員資料 Modal -->
@@ -534,6 +529,12 @@
 
       <div id="rosterFormList" class="flex-1 overflow-y-auto py-3 space-y-2 pr-1"></div>
 
+      <div class="pt-2">
+        <button id="addPlayerBtn" type="button" class="w-full py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-dashed border-white/25 text-xs font-bold text-emerald-300 transition flex items-center justify-center gap-1.5 min-h-[38px]">
+          <span>+ 新增球員</span>
+        </button>
+      </div>
+
       <div class="flex gap-2 pt-3 border-t border-white/10">
         <button id="cancelRosterBtn" class="flex-1 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-zinc-200 transition">取消</button>
         <button id="applyRosterBtn" class="flex-1 py-2.5 rounded-xl bg-amber-300 hover:bg-amber-200 text-xs font-extrabold text-zinc-950 transition">套用到球場並同步</button>
@@ -563,18 +564,27 @@
       view: 'half',              // 'half' | 'full'
       rotation: 1,               // 1 ~ 6
       phase: 'RECEIVE',          // 'RECEIVE' | 'SERVE'
-      isTransitioned: false,
       system: 'OH_FOLLOW_S',     // 'OH_FOLLOW_S' | 'MB_FOLLOW_S'
       formation: 'TRADITIONAL',  // 'TRADITIONAL' | 'OP_RECEIVE'
       autoLibero: true,
       activeLibero: 'L1',        // 'NONE' | 'L1' | 'L2'
       showZones: true,
       showConstraints: true,
-      showArrows: true,
       tool: 'move',
       drawColor: '#1e293b',
       editingPlayerId: null,
     };
+
+    // 對手（上半場）預設 6 人棋子座標（以全場 0~50% Y 軸為準）
+    const DEFAULT_OPPONENTS = [
+      { id: 'OPP1', label: 'P1', number: 1, x: 20, y: 13 },
+      { id: 'OPP2', label: 'P2', number: 2, x: 20, y: 38 },
+      { id: 'OPP3', label: 'P3', number: 3, x: 50, y: 38 },
+      { id: 'OPP4', label: 'P4', number: 4, x: 80, y: 38 },
+      { id: 'OPP5', label: 'P5', number: 5, x: 80, y: 13 },
+      { id: 'OPP6', label: 'P6', number: 6, x: 50, y: 13 },
+    ];
+    let opponentCoords = JSON.parse(JSON.stringify(DEFAULT_OPPONENTS));
 
     const defaultPlayers = {
       S:   { id: 'S',   label: 'S',   role: 'S',  name: '二傳',   number: 1 },
@@ -672,7 +682,16 @@
         const res = await fetch(url, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify(payload),
+          body: JSON.stringify({
+            action: 'save',
+            teams,
+            activeTeamId,
+            state,
+            slotCoords,
+            opponentCoords,
+            drawings,
+            updatedAt: new Date().toISOString(),
+          }),
         });
         if (!res.ok) throw new Error('HTTP ' + res.status);
         setSyncStatus('synced', '已同步');
@@ -699,6 +718,7 @@
           syncActiveTeamPlayers();
           if (payload.state) Object.assign(state, payload.state);
           if (payload.slotCoords) slotCoords = payload.slotCoords;
+          if (Array.isArray(payload.opponentCoords)) opponentCoords = payload.opponentCoords;
           if (Array.isArray(payload.drawings)) drawings = payload.drawings;
           renderTeamSelect();
           renderCourtLines();
@@ -764,12 +784,20 @@
       MB_FOLLOW_S: ['S', 'MB1', 'OH1', 'OP', 'MB2', 'OH2'],
     };
 
+    function getTeamLineup(team) {
+      if (team && Array.isArray(team.lineup) && team.lineup.length === 6) {
+        return team.lineup;
+      }
+      return BASE_LINEUP[state.system];
+    }
+
     function getSlotPlayers() {
-      const base = BASE_LINEUP[state.system];
+      const base = getTeamLineup(getActiveTeam());
       const shift = state.rotation - 1;
       const map = {};
       for (let i = 0; i < 6; i++) {
-        map[i + 1] = base[(i + shift) % 6];
+        const pid = base[(i + shift) % 6];
+        map[i + 1] = players[pid] ? pid : BASE_LINEUP[state.system][(i + shift) % 6];
       }
       if (state.autoLibero && state.activeLibero !== 'NONE') {
         [1, 5, 6].forEach(slot => {
@@ -807,7 +835,7 @@
 
     function saveToStorage(triggerCloud = false) {
       try {
-        const data = { state, teams, activeTeamId, players, slotCoords, drawings };
+        const data = { state, teams, activeTeamId, players, slotCoords, opponentCoords, drawings };
         localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
         if (triggerCloud) scheduleCloudPush();
       } catch (e) {}
@@ -832,6 +860,7 @@
           syncActiveTeamPlayers();
         }
         if (data.slotCoords) slotCoords = data.slotCoords;
+        if (Array.isArray(data.opponentCoords)) opponentCoords = data.opponentCoords;
         if (Array.isArray(data.drawings)) drawings = data.drawings;
       } catch (e) {}
     }
@@ -929,17 +958,7 @@
     }
 
     function renderPresetArrows() {
-      if (!state.showArrows) { presetArrowsGroup.innerHTML = ''; return; }
-      const slotMap = getSlotPlayers();
-      const setterSlot = Number(Object.keys(slotMap).find(k => slotMap[k] === 'S'));
-      if (!setterSlot) return;
-      const sPos = slotCoords[setterSlot];
-      const target = { x: 66, y: 12 };
-      presetArrowsGroup.innerHTML = `
-        <line x1="${sPos.x}" y1="${toDisplayY(sPos.y)}" x2="${target.x}" y2="${toDisplayY(target.y)}"
-              stroke="#b45309" stroke-width="0.9" stroke-dasharray="2.2 1.4" marker-end="url(#arrowSetter)" opacity="0.85" />
-        <circle cx="${target.x}" cy="${toDisplayY(target.y)}" r="2.2" fill="none" stroke="#b45309" stroke-width="0.5" opacity="0.65" />
-      `;
+      presetArrowsGroup.innerHTML = '';
     }
 
     function renderDrawings() {
@@ -991,9 +1010,56 @@
         playersLayer.appendChild(el);
       }
 
+      // 全場視角時，繪製另一邊場區（上半場）對手 6 人棋子
+      if (state.view === 'full') {
+        opponentCoords.forEach((opp, idx) => {
+          const el = document.createElement('div');
+          el.className = 'player-token w-9 h-9 sm:w-10 sm:h-10 rounded-full border-2 border-slate-900/70 bg-slate-700/95 text-white shadow-lg flex flex-col items-center justify-center leading-none';
+          el.dataset.oppIdx = idx;
+          el.style.left = `${opp.x}%`;
+          el.style.top = `${opp.y}%`;
+          el.innerHTML = `
+            <span class="text-[9px] sm:text-[10px] font-black tracking-tight">${opp.label}</span>
+            <span class="text-[8px] font-bold opacity-80">對手</span>
+          `;
+          attachOpponentDragEvents(el, idx);
+          playersLayer.appendChild(el);
+        });
+      }
+
       renderConstraintLines();
       renderPresetArrows();
       updateUIControls();
+    }
+
+    function attachOpponentDragEvents(el, idx) {
+      let isDragging = false;
+      el.addEventListener('pointerdown', (e) => {
+        if (state.tool !== 'move') return;
+        e.preventDefault();
+        el.setPointerCapture(e.pointerId);
+        isDragging = true;
+        el.classList.add('dragging');
+      });
+      el.addEventListener('pointermove', (e) => {
+        if (!isDragging) return;
+        e.preventDefault();
+        const rect = courtPlayArea.getBoundingClientRect();
+        const rawX = Math.max(5, Math.min(95, ((e.clientX - rect.left) / rect.width) * 100));
+        const rawY = Math.max(4, Math.min(46, ((e.clientY - rect.top) / rect.height) * 100));
+        opponentCoords[idx].x = rawX;
+        opponentCoords[idx].y = rawY;
+        el.style.left = `${rawX}%`;
+        el.style.top = `${rawY}%`;
+      });
+      const endDrag = () => {
+        if (!isDragging) return;
+        isDragging = false;
+        el.classList.remove('dragging');
+        saveToStorage(false);
+      };
+      el.addEventListener('pointerup', endDrag);
+      el.addEventListener('pointercancel', endDrag);
     }
 
     function updateUIControls() {
@@ -1140,7 +1206,6 @@
 
     // 優化接發球企位邏輯 (嚴格遵守 FIVB 輪轉不越位原則)
     function applyPreset() {
-      state.isTransitioned = false;
       const isOP = state.formation === 'OP_RECEIVE';
       const isMBFollow = state.system === 'MB_FOLLOW_S';
       let p = JSON.parse(JSON.stringify(BASE_POSITIONS));
@@ -1197,34 +1262,6 @@
       renderPlayers();
       saveToStorage(false);
       showToast(state.phase === 'RECEIVE' ? '已套用無越位接發球企位' : '已套用發球佈防企位', 'info');
-    }
-
-    function toggleTransition() {
-      const slotMap = getSlotPlayers();
-      if (!state.isTransitioned) {
-        const next = JSON.parse(JSON.stringify(slotCoords));
-        Object.entries(slotMap).forEach(([slotStr, pid]) => {
-          const slot = Number(slotStr);
-          const role = players[pid].role;
-          const isFront = [4, 3, 2].includes(slot);
-          if (isFront) {
-            if (role === 'S' || role === 'OP') next[slot] = { x: 76, y: 18 };
-            else if (role === 'MB') next[slot] = { x: 50, y: 16 };
-            else if (role === 'OH') next[slot] = { x: 18, y: 18 };
-          } else {
-            if (role === 'S' || role === 'OP') next[slot] = { x: 78, y: 66 };
-            else if (role === 'OH') next[slot] = { x: 50, y: 78 };
-            else if (role === 'L' || role === 'MB') next[slot] = { x: 22, y: 66 };
-          }
-        });
-        slotCoords = next;
-        state.isTransitioned = true;
-        showToast('已轉位至進攻 / 防守 Base 位置', 'info');
-      } else {
-        applyPreset();
-      }
-      renderPlayers();
-      saveToStorage(false);
     }
 
     // 繪圖事件
@@ -1329,6 +1366,21 @@
         ctx.fillText(p.name, cx, cy + r + 14);
       }
 
+      // 全場截圖時一併繪製對手棋子
+      if (isFull) {
+        opponentCoords.forEach(opp => {
+          const cx = pad + (opp.x / 100) * cw;
+          const cy = pad + (opp.y / 100) * ch;
+          const r = 30;
+          ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2);
+          ctx.fillStyle = '#334155'; ctx.fill();
+          ctx.lineWidth = 3.5; ctx.strokeStyle = '#0f172a'; ctx.stroke();
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 17px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText(opp.label, cx, cy);
+        });
+      }
+
       const link = document.createElement('a');
       link.download = `排球戰術板_R${state.rotation}.png`;
       link.href = canvas.toDataURL('image/png');
@@ -1412,7 +1464,6 @@
 
     function setRotation(r) {
       state.rotation = r;
-      state.isTransitioned = false;
       slotCoords = JSON.parse(JSON.stringify(BASE_POSITIONS));
       renderPlayers();
       saveToStorage(false);
@@ -1427,7 +1478,6 @@
     document.getElementById('mobilePrevRot').addEventListener('click', () => setRotation(((state.rotation + 4) % 6) + 1));
     document.getElementById('mobileNextRot').addEventListener('click', () => setRotation((state.rotation % 6) + 1));
     document.getElementById('mobileApplyBtn').addEventListener('click', applyPreset);
-    document.getElementById('mobileTransBtn').addEventListener('click', toggleTransition);
 
     document.getElementById('autoLiberoToggle').addEventListener('change', (e) => {
       state.autoLibero = e.target.checked; renderPlayers(); saveToStorage(false);
@@ -1466,11 +1516,9 @@
     });
 
     document.getElementById('applyPresetBtn').addEventListener('click', applyPreset);
-    document.getElementById('transitionBtn').addEventListener('click', toggleTransition);
 
     document.getElementById('toggleZones').addEventListener('change', (e) => { state.showZones = e.target.checked; renderCourtLines(); saveToStorage(false); });
     document.getElementById('toggleConstraints').addEventListener('change', (e) => { state.showConstraints = e.target.checked; renderConstraintLines(); saveToStorage(false); });
-    document.getElementById('toggleArrows').addEventListener('change', (e) => { state.showArrows = e.target.checked; renderPresetArrows(); saveToStorage(false); });
 
     document.querySelectorAll('.tool-btn').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -1592,15 +1640,49 @@
     const rosterFormList = document.getElementById('rosterFormList');
     const rosterModalTeamName = document.getElementById('rosterModalTeamName');
     const ROSTER_ORDER = ['S', 'OH1', 'OH2', 'MB1', 'MB2', 'OP', 'L1', 'L2'];
+    let pendingSwapPlayerId = null;
 
     function openRosterModal() {
       const team = getActiveTeam();
       rosterModalTeamName.textContent = `當前球隊：${team.name}`;
-      rosterFormList.innerHTML = ROSTER_ORDER.map(pid => {
+      const lineup = getTeamLineup(team);
+      const extraIds = Object.keys(team.players).filter(id => !ROSTER_ORDER.includes(id));
+      const allIds = [...ROSTER_ORDER, ...extraIds];
+
+      rosterFormList.innerHTML = allIds.map(pid => {
         const p = team.players[pid] || defaultPlayers[pid];
+        const isInLineup = lineup.includes(pid);
+        const isLiberoActive = state.autoLibero && state.activeLibero === pid;
+        const isStarter = isInLineup || isLiberoActive;
+        const isPending = pendingSwapPlayerId === pid;
+
+        const rowBg = isPending
+          ? 'bg-sky-400/25 border-sky-300 shadow-[0_0_12px_rgba(56,189,248,0.28)]'
+          : isStarter
+            ? 'bg-amber-200/25 border-amber-300/70 shadow-[0_0_12px_rgba(253,224,71,0.18)]'
+            : 'bg-black/50 border-white/10';
+        const badgeClass = isPending
+          ? 'bg-sky-300 text-zinc-950'
+          : isStarter
+            ? 'bg-amber-200 text-zinc-950'
+            : 'bg-white/10 text-zinc-300 hover:bg-white/20 hover:text-white';
+
+        let actionBtnHtml = '';
+        if (pid === 'L1' || pid === 'L2') {
+          actionBtnHtml = `<button type="button" class="r-swap-btn px-1.5 py-0.5 rounded text-[9px] font-extrabold transition ${badgeClass}" data-lib="${pid}">${isStarter ? '正選中' : '一鍵轉人'}</button>`;
+        } else if (isPending) {
+          actionBtnHtml = `<button type="button" class="r-starter-btn px-1.5 py-0.5 rounded text-[9px] font-extrabold transition ${badgeClass}" data-pid="${pid}">取消</button>`;
+        } else if (isInLineup) {
+          actionBtnHtml = `<button type="button" class="r-starter-btn px-1.5 py-0.5 rounded text-[9px] font-extrabold transition ${badgeClass}" data-pid="${pid}">${pendingSwapPlayerId ? '換入此位' : '正選'}</button>`;
+        } else {
+          actionBtnHtml = `<button type="button" class="r-starter-btn px-1.5 py-0.5 rounded text-[9px] font-extrabold transition ${badgeClass}" data-pid="${pid}">${pendingSwapPlayerId ? '互換' : '設為正選'}</button>`;
+        }
+
         return `
-          <div class="grid grid-cols-12 gap-2 items-center p-2 rounded-xl bg-black/50 border border-white/10" data-pid="${pid}">
-            <div class="col-span-2 text-xs font-extrabold text-amber-300 text-center">${pid}</div>
+          <div class="grid grid-cols-12 gap-2 items-center p-2 rounded-xl border transition ${rowBg}" data-pid="${pid}">
+            <div class="col-span-2 flex items-center justify-center">
+              ${actionBtnHtml}
+            </div>
             <div class="col-span-4">
               <input type="text" class="r-name w-full px-2.5 py-1.5 rounded-lg bg-zinc-900 border border-white/15 text-xs text-white focus:outline-none focus:border-amber-300" value="${p.name}" placeholder="姓名">
             </div>
@@ -1619,10 +1701,60 @@
           </div>
         `;
       }).join('');
+
+      rosterFormList.querySelectorAll('.r-swap-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const libId = btn.dataset.lib;
+          if (state.autoLibero && state.activeLibero === libId) {
+            state.activeLibero = 'NONE';
+          } else {
+            state.autoLibero = true;
+            state.activeLibero = libId;
+          }
+          renderPlayers();
+          saveToStorage(false);
+          openRosterModal();
+        });
+      });
+
+      rosterFormList.querySelectorAll('.r-starter-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const clickedId = btn.dataset.pid;
+          const currentTeam = getActiveTeam();
+          if (!Array.isArray(currentTeam.lineup) || currentTeam.lineup.length !== 6) {
+            currentTeam.lineup = [...BASE_LINEUP[state.system]];
+          }
+          if (!pendingSwapPlayerId) {
+            pendingSwapPlayerId = clickedId;
+            const displayName = currentTeam.players[clickedId]?.name || '該球員';
+            showToast(`已選擇「${displayName}」，請點選另一名球員互換位置`, 'info');
+          } else if (pendingSwapPlayerId === clickedId) {
+            pendingSwapPlayerId = null;
+          } else {
+            const idxA = currentTeam.lineup.indexOf(pendingSwapPlayerId);
+            const idxB = currentTeam.lineup.indexOf(clickedId);
+            if (idxA !== -1 && idxB !== -1) {
+              // 兩名皆為正選：互換站位
+              [currentTeam.lineup[idxA], currentTeam.lineup[idxB]] = [currentTeam.lineup[idxB], currentTeam.lineup[idxA]];
+            } else if (idxA !== -1) {
+              currentTeam.lineup[idxA] = clickedId;
+            } else if (idxB !== -1) {
+              currentTeam.lineup[idxB] = pendingSwapPlayerId;
+            }
+            pendingSwapPlayerId = null;
+            renderPlayers();
+            saveToStorage(false);
+            showToast('已更新正選陣容', 'info');
+          }
+          openRosterModal();
+        });
+      });
+
       rosterModal.classList.remove('hidden');
       rosterModal.classList.add('flex');
     }
     function closeRosterModal() {
+      pendingSwapPlayerId = null;
       rosterModal.classList.add('hidden');
       rosterModal.classList.remove('flex');
     }
@@ -1630,13 +1762,33 @@
     document.getElementById('openRosterModalBtn').addEventListener('click', openRosterModal);
     document.getElementById('closeRosterModalBtn').addEventListener('click', closeRosterModal);
     document.getElementById('cancelRosterBtn').addEventListener('click', closeRosterModal);
+    document.getElementById('addPlayerBtn').addEventListener('click', () => {
+      const team = getActiveTeam();
+      const extraCount = Object.keys(team.players).filter(id => !ROSTER_ORDER.includes(id)).length;
+      const newId = 'SUB' + (extraCount + 1) + '_' + Date.now().toString().slice(-3);
+      team.players[newId] = {
+        id: newId,
+        label: '',
+        role: 'OH',
+        name: '新球員' + (extraCount + 1),
+        number: Math.min(99, 20 + extraCount),
+      };
+      openRosterModal();
+      rosterFormList.scrollTop = rosterFormList.scrollHeight;
+      showToast('已新增後備球員', 'info');
+    });
     document.getElementById('applyRosterBtn').addEventListener('click', () => {
       const team = getActiveTeam();
-      rosterFormList.querySelectorAll('[data-pid]').forEach(row => {
+      rosterFormList.querySelectorAll('div[data-pid]').forEach(row => {
         const pid = row.dataset.pid;
-        const nameVal = row.querySelector('.r-name').value.trim();
-        const roleVal = row.querySelector('.r-role').value;
-        const numVal = parseInt(row.querySelector('.r-num').value, 10);
+        const nameInput = row.querySelector('.r-name');
+        const roleSelect = row.querySelector('.r-role');
+        const numInput = row.querySelector('.r-num');
+        if (!nameInput || !roleSelect || !numInput) return;
+
+        const nameVal = nameInput.value.trim();
+        const roleVal = roleSelect.value;
+        const numVal = parseInt(numInput.value, 10);
         if (!team.players[pid]) team.players[pid] = { id: pid, label: pid, role: roleVal, name: pid, number: 1 };
         team.players[pid].name = nameVal || team.players[pid].name;
         team.players[pid].role = roleVal;
