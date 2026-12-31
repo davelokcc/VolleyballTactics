@@ -7,7 +7,7 @@
   <style>
     :root {
       --bg-oled: #000000;
-      --panel-bg: rgba(18, 18, 22, 0.78);
+      --panel-bg: rgba(18, 18, 22, 0.80);
       --panel-border: rgba(255, 255, 255, 0.12);
       --text-main: #f4f4f6;
       --text-muted: #a1a1aa;
@@ -17,7 +17,6 @@
       --ok: #34d399;
       --court-wood-1: #f5e6d8;
       --court-wood-2: #ebd5c3;
-      --court-line: #ffffff;
       --out-zone: #cbd8e6;
       --net-color: #334155;
     }
@@ -37,11 +36,11 @@
     }
 
     .app-shell {
-      max-width: 1360px;
+      max-width: 1380px;
       margin: 0 auto;
       padding: 14px;
       display: grid;
-      grid-template-columns: minmax(0, 1fr) 360px;
+      grid-template-columns: minmax(0, 1fr) 370px;
       gap: 14px;
       align-items: start;
     }
@@ -161,10 +160,10 @@
       bottom: 14px;
       transform: translateX(-50%);
       z-index: 10;
-      background: rgba(0, 0, 0, 0.85);
-      border: 1px solid rgba(248, 113, 113, 0.65);
+      background: rgba(0, 0, 0, 0.88);
+      border: 1px solid rgba(248, 113, 113, 0.72);
       color: #fecaca;
-      padding: 7px 13px;
+      padding: 7px 14px;
       border-radius: 999px;
       font-size: 12px;
       font-weight: 600;
@@ -176,7 +175,7 @@
 
     .toast.show { opacity: 1; }
     .toast.ok {
-      border-color: rgba(52, 211, 153, 0.65);
+      border-color: rgba(52, 211, 153, 0.72);
       color: #d1fae5;
     }
 
@@ -198,6 +197,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 8px;
     }
 
     .grid-2 {
@@ -249,7 +249,7 @@
       display: flex;
       flex-direction: column;
       gap: 6px;
-      max-height: 250px;
+      max-height: 240px;
       overflow-y: auto;
     }
 
@@ -278,7 +278,13 @@
       color: #dbeafe;
     }
 
-    /* 最底摺疊區：儲存與匯出（預設隱藏） */
+    .meta-note {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 6px;
+    }
+
+    /* 最底摺疊區：儲存與匯出（預設隱藏，三角形箭咀切換） */
     .vt-footer-drawer {
       margin-top: 4px;
       background: #000000;
@@ -333,14 +339,14 @@
     .modal-backdrop.open { display: flex; }
     .modal {
       width: 100%;
-      max-width: 540px;
+      max-width: 560px;
       max-height: 85dvh;
       overflow-y: auto;
       padding: 16px;
     }
     .batch-grid {
       display: grid;
-      grid-template-columns: 74px 1fr 78px 66px;
+      grid-template-columns: 78px 1fr 78px 66px;
       gap: 6px;
       align-items: center;
       margin-bottom: 6px;
@@ -392,7 +398,7 @@
       <section class="glass-card panel">
         <div class="panel-title">
           <span>輪轉與攻防狀態</span>
-          <span class="badge" id="liberoStatus">L 替換: 自動</span>
+          <span class="badge" id="liberoStatus">L: 自動</span>
         </div>
         <div class="rot-bar">
           <button class="btn" onclick="rotateTeam(-1)">↺ 逆轉</button>
@@ -403,14 +409,18 @@
           <button class="btn active" id="phaseRecBtn" onclick="setPhase('receive')">接發球 (Receive)</button>
           <button class="btn" id="phaseSrvBtn" onclick="setPhase('serve')">發球佈防 (Serve)</button>
         </div>
-        <div class="grid-2">
+        <div class="grid-2" style="margin-bottom: 8px;">
           <select id="presetSelect" class="btn" style="text-align:left;">
             <option value="oh_l_s_short">傳統 OH + L 接發 (S最短)</option>
             <option value="op_rec_s_short">OP 接發模式 (S最短)</option>
             <option value="oh_follow_s">OH 跟 S 接發</option>
             <option value="mb_follow_s">MB 跟 S 接發</option>
           </select>
-          <button class="btn active" onclick="applyReceivePreset()">套用接發球企位</button>
+          <button class="btn active" onclick="applyReceivePreset()">套用企位</button>
+        </div>
+        <div class="grid-2">
+          <button class="btn" onclick="toggleManualLibero()">手動換 L / 復原</button>
+          <button class="btn" id="switchLiberoBtn" onclick="switchLiberoL1L2()">切 L1 / L2</button>
         </div>
       </section>
 
@@ -423,11 +433,13 @@
           <select id="teamSelect" class="btn" style="text-align:left;" onchange="switchTeam(this.value)"></select>
           <button class="btn" onclick="addTeam()">+ 新增球隊</button>
         </div>
-        <div class="grid-2" style="margin-bottom: 8px;">
+        <div class="grid-3" style="margin-bottom: 8px;">
           <button class="btn" onclick="renameTeam()">重新命名</button>
+          <button class="btn" onclick="resetDefaultTeams()">重設預設</button>
           <button class="btn danger" onclick="deleteTeam()">刪除球隊</button>
         </div>
         <div class="player-list" id="playerList"></div>
+        <div class="meta-note" id="teamUpdatedAt">更新時間：本機預設</div>
       </section>
 
       <section class="glass-card panel" id="editPanel">
@@ -480,7 +492,13 @@
           </div>
           <div class="field" style="margin-bottom: 4px;">
             <label>Google Apps Script /exec 網址</label>
-            <input id="gasUrlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec" onchange="saveGasUrl(this.value)" />
+            <input
+              id="gasUrlInput"
+              type="url"
+              value="https://script.google.com/macros/s/AKfycbxqc2ueNfhTwAG3lRG_0mLEFbsztPyr6TSQGcxQ6Zka0Qk75RvKvXO12rAq1GTENnU9Fg/exec"
+              placeholder="https://script.google.com/macros/s/.../exec"
+              onchange="saveGasUrl(this.value)"
+            />
           </div>
           <input type="file" id="importJsonInput" accept=".json,application/json" hidden onchange="importJson(event)" />
           <p class="vt-drawer-status" id="vtStorageStatus">已自動儲存於本機 (localStorage)</p>
@@ -505,12 +523,11 @@
   </div>
 
   <script>
-    const STORAGE_KEY = 'VolleyballTactics_v2';
+    const STORAGE_KEY = 'VolleyballTactics_v3';
     const DRAWER_KEY = 'VolleyballTactics_StorageOpen_v1';
     const GAS_KEY = 'VolleyballTactics_GasUrl_v1';
     const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbxqc2ueNfhTwAG3lRG_0mLEFbsztPyr6TSQGcxQ6Zka0Qk75RvKvXO12rAq1GTENnU9Fg/exec';
 
-    // 6 個輪轉格位（1=右後, 2=右前, 3=中前, 4=左前, 5=左後, 6=中後）
     const SLOT_COORDS = {
       1: { x: 0.80, y: 0.76 },
       2: { x: 0.80, y: 0.34 },
@@ -520,7 +537,26 @@
       6: { x: 0.50, y: 0.76 }
     };
 
+    // R0..R5 × 接發(receive) / 發球(serve) 獨立企位偏移
+    const PHASE_OFFSETS = {
+      receive: {
+        S:  { x: 0.66, y: 0.16 },
+        OH: { x: 0.23, y: 0.66 },
+        MB: { x: 0.50, y: 0.33 },
+        OP: { x: 0.82, y: 0.35 },
+        L:  { x: 0.50, y: 0.76 }
+      },
+      serve: {
+        S:  { x: 0.74, y: 0.22 },
+        OH: { x: 0.18, y: 0.34 },
+        MB: { x: 0.50, y: 0.28 },
+        OP: { x: 0.84, y: 0.28 },
+        L:  { x: 0.50, y: 0.84 }
+      }
+    };
+
     function createDefaultTeams() {
+      const now = new Date().toLocaleString('zh-HK');
       const makeRoster = (prefix, sNum, oh1Num, oh2Num, mb1Num, mb2Num, opNum) => ([
         { id: 'p_s',   name: `${prefix} S`,   role: 'S',  num: sNum },
         { id: 'p_oh1', name: `${prefix} OH1`, role: 'OH', num: oh1Num },
@@ -532,9 +568,9 @@
         { id: 'p_l2',  name: `${prefix} L2`,  role: 'L',  num: '99' }
       ]);
       return [
-        { id: 'team_a', name: '預設球隊 A', roster: makeRoster('A', '2', '7', '11', '5', '12', '9') },
-        { id: 'team_m', name: '校隊男子組', roster: makeRoster('男', '4', '8', '14', '6', '15', '10') },
-        { id: 'team_w', name: '校隊女子組', roster: makeRoster('女', '1', '3', '13', '5', '16', '12') }
+        { id: 'team_a', name: '預設球隊 A', updatedAt: now, roster: makeRoster('A', '2', '7', '11', '5', '12', '9') },
+        { id: 'team_m', name: '校隊男子組', updatedAt: now, roster: makeRoster('男', '4', '8', '14', '6', '15', '10') },
+        { id: 'team_w', name: '校隊女子組', updatedAt: now, roster: makeRoster('女', '1', '3', '13', '5', '16', '12') }
       ];
     }
 
@@ -545,15 +581,16 @@
       zoneNumbers: true,
       phase: 'receive',
       tool: 'move',
-      rotation: 0, // 0..5
+      rotation: 0,
       activeTeamId: 'team_a',
       teams: createDefaultTeams(),
-      // slot 1..6 對應 roster index (0..5 為主力，L1/L2 可替換後排 MB)
       lineup: [0, 1, 2, 3, 4, 5],
+      liberoOverride: false,
       liberoActiveSlot: null,
       liberoId: 'p_l1',
       positions: {},
       sStartPos: null,
+      faultPair: null,
       selectedSlot: 1,
       strokes: []
     };
@@ -612,7 +649,8 @@
         const base = SLOT_COORDS[rotatedIdx + 1];
         state.positions[slot] = { x: base.x, y: base.y };
       }
-      applyAutoLiberoSwap();
+      if (!state.liberoOverride) applyAutoLiberoSwap();
+      updateLiberoBadge();
     }
 
     function applyAutoLiberoSwap() {
@@ -629,8 +667,32 @@
         }
       }
       if (!swapped) state.liberoActiveSlot = null;
+    }
+
+    function toggleManualLibero() {
+      const backSlots = [1, 6, 5];
+      const slot = backSlots.includes(state.selectedSlot) ? state.selectedSlot : 1;
+      state.liberoOverride = true;
+      state.liberoActiveSlot = state.liberoActiveSlot === slot ? null : slot;
+      updateLiberoBadge();
+      saveLocal();
+      renderAll();
+    }
+
+    function switchLiberoL1L2() {
+      state.liberoOverride = true;
+      state.liberoId = state.liberoId === 'p_l1' ? 'p_l2' : 'p_l1';
+      if (!state.liberoActiveSlot) state.liberoActiveSlot = 1;
+      updateLiberoBadge();
+      saveLocal();
+      renderAll();
+    }
+
+    function updateLiberoBadge() {
+      const lTag = state.liberoId === 'p_l1' ? 'L1' : 'L2';
+      const modeTag = state.liberoOverride ? '手動' : '自動';
       document.getElementById('liberoStatus').textContent =
-        state.liberoActiveSlot ? `L 替換: 格${state.liberoActiveSlot}` : 'L 替換: 待機';
+        state.liberoActiveSlot ? `${lTag} (${modeTag}): 格${state.liberoActiveSlot}` : `${lTag} (${modeTag}): 待機`;
     }
 
     function getSlotPlayer(slot) {
@@ -641,7 +703,6 @@
       return team.roster[state.lineup[slot - 1]];
     }
 
-    // 輪轉越位合法矩形計算（簡化排球相鄰限制：前排 4-3-2 左右序、後排 5-6-1 左右序、前後 4/5、3/6、2/1）
     function getLegalBounds(slot) {
       const pos = state.positions;
       const minX = 0.06, maxX = 0.94, minY = 0.08, maxY = 0.95;
@@ -653,17 +714,29 @@
       const isFront = frontRow.includes(slot);
       const row = isFront ? frontRow : backRow;
       const idx = row.indexOf(slot);
-      if (idx > 0) loX = Math.max(loX, pos[row[idx - 1]].x + eps);
-      if (idx < row.length - 1) hiX = Math.min(hiX, pos[row[idx + 1]].x - eps);
+      let neighborSlot = null;
+
+      if (idx > 0 && pos[row[idx - 1]]) {
+        const cand = pos[row[idx - 1]].x + eps;
+        if (cand > loX) { loX = cand; neighborSlot = row[idx - 1]; }
+      }
+      if (idx < row.length - 1 && pos[row[idx + 1]]) {
+        const cand = pos[row[idx + 1]].x - eps;
+        if (cand < hiX) { hiX = cand; neighborSlot = row[idx + 1]; }
+      }
 
       const pairMap = { 4: 5, 5: 4, 3: 6, 6: 3, 2: 1, 1: 2 };
       const mate = pairMap[slot];
-      if (isFront) {
-        hiY = Math.min(hiY, pos[mate].y - eps);
-      } else {
-        loY = Math.max(loY, pos[mate].y + eps);
+      if (pos[mate]) {
+        if (isFront) {
+          const cand = pos[mate].y - eps;
+          if (cand < hiY) { hiY = cand; neighborSlot = mate; }
+        } else {
+          const cand = pos[mate].y + eps;
+          if (cand > loY) { loY = cand; neighborSlot = mate; }
+        }
       }
-      return { loX, hiX, loY, hiY };
+      return { loX, hiX, loY, hiY, neighborSlot };
     }
 
     function clampToLegal(slot, candidate) {
@@ -671,9 +744,13 @@
         x: Math.max(0.05, Math.min(0.95, candidate.x)),
         y: Math.max(0.06, Math.min(0.96, candidate.y))
       };
-      if (!state.rotationMode) return { pos: clamped, fault: false };
+      if (!state.rotationMode) {
+        state.faultPair = null;
+        return { pos: clamped, fault: false };
+      }
       const b = getLegalBounds(slot);
       const fault = clamped.x < b.loX || clamped.x > b.hiX || clamped.y < b.loY || clamped.y > b.hiY;
+      state.faultPair = fault && b.neighborSlot ? [slot, b.neighborSlot] : null;
       return {
         pos: {
           x: Math.max(b.loX, Math.min(b.hiX, clamped.x)),
@@ -694,35 +771,39 @@
       const preset = document.getElementById('presetSelect').value;
       const sSlot = findSetterSlot();
       state.sStartPos = { ...state.positions[sSlot] };
+      const baseMap = PHASE_OFFSETS[state.phase] || PHASE_OFFSETS.receive;
 
       const targets = {};
       for (let s = 1; s <= 6; s++) {
         const p = getSlotPlayer(s);
         const isFront = [2, 3, 4].includes(s);
+        const rotShift = ((state.rotation + s) % 3 - 1) * 0.04;
+
         if (p?.role === 'S') {
-          // S 走最短距離插向網前 2.5 號位
-          targets[s] = { x: 0.66, y: 0.16 };
+          targets[s] = state.phase === 'receive' ? { x: 0.66, y: 0.16 } : { x: 0.74, y: 0.22 };
         } else if (preset === 'oh_l_s_short') {
-          targets[s] = p?.role === 'L' || p?.role === 'OH'
-            ? { x: isFront ? 0.24 : 0.50, y: isFront ? 0.34 : 0.72 }
+          targets[s] = (p?.role === 'L' || p?.role === 'OH')
+            ? { x: Math.max(0.12, Math.min(0.88, (isFront ? 0.24 : 0.50) + rotShift)), y: isFront ? 0.34 : 0.72 }
             : { x: s === 1 ? 0.84 : 0.45, y: isFront ? 0.22 : 0.84 };
         } else if (preset === 'op_rec_s_short') {
-          targets[s] = p?.role === 'OP' || p?.role === 'OH'
-            ? { x: isFront ? 0.26 : 0.52, y: isFront ? 0.35 : 0.70 }
+          targets[s] = (p?.role === 'OP' || p?.role === 'OH')
+            ? { x: Math.max(0.12, Math.min(0.88, (isFront ? 0.28 : 0.52) + rotShift)), y: isFront ? 0.35 : 0.70 }
             : { x: isFront ? 0.55 : 0.82, y: isFront ? 0.25 : 0.80 };
         } else if (preset === 'oh_follow_s') {
           targets[s] = p?.role === 'OH'
             ? { x: 0.56, y: 0.28 }
             : { x: SLOT_COORDS[s].x, y: isFront ? 0.32 : 0.76 };
-        } else {
+        } else if (preset === 'mb_follow_s') {
           targets[s] = p?.role === 'MB'
             ? { x: 0.58, y: 0.28 }
             : { x: SLOT_COORDS[s].x, y: isFront ? 0.32 : 0.76 };
+        } else {
+          targets[s] = { ...(baseMap[p?.role] || SLOT_COORDS[s]) };
         }
       }
 
       animateToPositions(targets);
-      showToast('已套用接發球企位（標示 S 最短跑位）', true);
+      showToast(`已套用 R${state.rotation + 1} ${state.phase === 'receive' ? '接發球' : '發球'}企位`, true);
     }
 
     function animateTransition(type) {
@@ -781,7 +862,7 @@
       const r = getCourtRect();
 
       ctx.clearRect(0, 0, w, h);
-      ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--out-zone').trim();
+      ctx.fillStyle = '#cbd8e6';
       ctx.fillRect(0, 0, w, h);
 
       const woodGrad = ctx.createLinearGradient(r.x, r.y, r.x, r.y + r.h);
@@ -794,7 +875,6 @@
       ctx.lineWidth = 3;
       ctx.strokeRect(r.x, r.y, r.w, r.h);
 
-      // 3 米線
       ctx.lineWidth = 2;
       if (state.viewMode === 'half') {
         const atkY = r.netY + r.h * (3 / 9);
@@ -809,7 +889,6 @@
         ctx.stroke();
       }
 
-      // 球網
       ctx.strokeStyle = '#334155';
       ctx.lineWidth = 5;
       ctx.beginPath();
@@ -832,7 +911,6 @@
       const ctx = overlayCanvas.getContext('2d');
       ctx.clearRect(0, 0, stage.clientWidth, stage.clientHeight);
 
-      // 合法活動區高亮（拖曳時）
       if (state.rotationMode && state.zoneHint && draggingSlot) {
         const b = getLegalBounds(draggingSlot);
         const tl = normToStage(b.loX, b.loY);
@@ -844,7 +922,17 @@
         ctx.strokeRect(tl.x, tl.y, br.x - tl.x, br.y - tl.y);
       }
 
-      // S 最短跑位虛線
+      if (state.faultPair && state.positions[state.faultPair[0]] && state.positions[state.faultPair[1]]) {
+        const a = normToStage(state.positions[state.faultPair[0]].x, state.positions[state.faultPair[0]].y);
+        const b = normToStage(state.positions[state.faultPair[1]].x, state.positions[state.faultPair[1]].y);
+        ctx.save();
+        ctx.setLineDash([6, 4]);
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+        ctx.restore();
+      }
+
       const sSlot = findSetterSlot();
       if (state.sStartPos && state.positions[sSlot]) {
         const a = normToStage(state.sStartPos.x, state.sStartPos.y);
@@ -857,12 +945,11 @@
         ctx.restore();
       }
 
-      // 球員棋子
       for (let slot = 1; slot <= 6; slot++) {
         const p = getSlotPlayer(slot);
         const pos = normToStage(state.positions[slot].x, state.positions[slot].y);
         const isSel = state.selectedSlot === slot;
-        const radius = draggingSlot === slot ? 26 : 22;
+        const radius = draggingSlot === slot ? 28 : 24;
 
         ctx.beginPath();
         ctx.arc(pos.x, pos.y, radius, 0, Math.PI * 2);
@@ -876,9 +963,9 @@
         ctx.font = '700 12px sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(p.role, pos.x, pos.y - 4);
-        ctx.font = '600 10px sans-serif';
-        ctx.fillText(`#${p.num} ${p.name.slice(0, 4)}`, pos.x, pos.y + 8);
+        ctx.fillText(p.role, pos.x, pos.y - 5);
+        ctx.font = '600 9.5px sans-serif';
+        ctx.fillText(`#${p.num} ${p.name}`, pos.x, pos.y + 8);
       }
     }
 
@@ -923,7 +1010,7 @@
     function hitTestSlot(px, py) {
       for (let s = 6; s >= 1; s--) {
         const pos = normToStage(state.positions[s].x, state.positions[s].y);
-        if (Math.hypot(px - pos.x, py - pos.y) <= 26) return s;
+        if (Math.hypot(px - pos.x, py - pos.y) <= 28) return s;
       }
       return null;
     }
@@ -970,6 +1057,7 @@
     function finishPointer() {
       if (draggingSlot) {
         draggingSlot = null;
+        state.faultPair = null;
         saveLocal();
         renderAll();
       }
@@ -993,6 +1081,7 @@
       state.rotationMode = !state.rotationMode;
       document.getElementById('rotModeBtn').classList.toggle('active', state.rotationMode);
       document.getElementById('rotModeBtn').textContent = `輪轉防越位: ${state.rotationMode ? '開' : '關'}`;
+      state.faultPair = null;
       renderAll();
     }
     function toggleZoneHint() {
@@ -1020,6 +1109,8 @@
     function rotateTeam(delta) {
       state.rotation = (state.rotation + delta + 6) % 6;
       state.sStartPos = null;
+      state.faultPair = null;
+      state.liberoOverride = false;
       resetPositionsToRotation();
       saveLocal();
       renderAll();
@@ -1031,11 +1122,15 @@
       document.getElementById('rotLabel').textContent = `輪轉 R${state.rotation + 1}`;
       document.getElementById('phaseLabel').textContent = state.phase === 'receive' ? '接發球' : '發球佈防';
       document.getElementById('modeBadge').textContent = `${state.viewMode === 'half' ? '半場' : '全場'} · ${state.phase === 'receive' ? '接發球' : '發球佈防'}`;
+      document.getElementById('switchLiberoBtn').textContent = `切 ${state.liberoId === 'p_l1' ? 'L2' : 'L1'}`;
+      updateLiberoBadge();
 
       const teamSel = document.getElementById('teamSelect');
       teamSel.innerHTML = state.teams.map(t => `<option value="${t.id}" ${t.id === state.activeTeamId ? 'selected' : ''}>${t.name}</option>`).join('');
 
       const team = getActiveTeam();
+      document.getElementById('teamUpdatedAt').textContent = `更新時間：${team.updatedAt || '本機預設'}`;
+
       const list = document.getElementById('playerList');
       list.innerHTML = '';
       for (let s = 1; s <= 6; s++) {
@@ -1066,6 +1161,7 @@
         const p = team.roster[state.lineup[state.selectedSlot - 1]];
         if (p) Object.assign(p, { name, role, num });
       }
+      team.updatedAt = new Date().toLocaleString('zh-HK');
       saveLocal();
       renderAll();
     }
@@ -1076,7 +1172,7 @@
       if (!name) return;
       const id = `team_${Date.now()}`;
       const base = createDefaultTeams()[0].roster.map(p => ({ ...p, name: `${name} ${p.role}` }));
-      state.teams.push({ id, name, roster: base });
+      state.teams.push({ id, name, updatedAt: new Date().toLocaleString('zh-HK'), roster: base });
       state.activeTeamId = id;
       saveLocal();
       renderAll();
@@ -1086,8 +1182,17 @@
       const name = prompt('重新命名球隊：', team.name);
       if (!name) return;
       team.name = name;
+      team.updatedAt = new Date().toLocaleString('zh-HK');
       saveLocal();
       renderAll();
+    }
+    function resetDefaultTeams() {
+      if (!confirm('確定要重設預設 3 隊名單？')) return;
+      state.teams = createDefaultTeams();
+      state.activeTeamId = state.teams[0].id;
+      saveLocal();
+      renderAll();
+      showToast('已重設預設球隊名單', true);
     }
     function deleteTeam() {
       if (state.teams.length <= 1) return showToast('至少保留一隊');
@@ -1119,6 +1224,7 @@
         const idx = Number(el.dataset.idx);
         team.roster[idx][el.dataset.k] = el.value;
       });
+      team.updatedAt = new Date().toLocaleString('zh-HK');
       closeBatchModal();
       saveLocal();
       renderAll();
@@ -1139,12 +1245,14 @@
       setStorageDrawerOpen(!isOpen, true);
     }
 
-    // 儲存 / 匯出 / 雲端同步
     function saveLocal() {
       localStorage.setItem(STORAGE_KEY, JSON.stringify({
         teams: state.teams,
         activeTeamId: state.activeTeamId,
         rotation: state.rotation,
+        liberoOverride: state.liberoOverride,
+        liberoActiveSlot: state.liberoActiveSlot,
+        liberoId: state.liberoId,
         positions: state.positions,
         strokes: state.strokes
       }));
@@ -1158,6 +1266,9 @@
           state.teams = raw.teams;
           state.activeTeamId = raw.activeTeamId || raw.teams[0].id;
           state.rotation = raw.rotation || 0;
+          state.liberoOverride = Boolean(raw.liberoOverride);
+          state.liberoActiveSlot = raw.liberoActiveSlot ?? null;
+          state.liberoId = raw.liberoId || 'p_l1';
           state.positions = raw.positions || {};
           state.strokes = raw.strokes || [];
         }
