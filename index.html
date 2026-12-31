@@ -2,1359 +2,1662 @@
 <html lang="zh-HK">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>排球戰術板 · Volleyball Tactics Board</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>排球戰術板 | Volleyball Tactics Board</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Noto Sans TC & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
   <style>
     :root {
-      --bg-oled: #000000;
-      --panel-bg: rgba(18, 18, 22, 0.80);
-      --panel-border: rgba(255, 255, 255, 0.12);
-      --text-main: #f4f4f6;
-      --text-muted: #a1a1aa;
-      --accent: #60a5fa;
-      --accent-soft: rgba(59, 130, 246, 0.22);
-      --danger: #f87171;
-      --ok: #34d399;
-      --court-wood-1: #f5e6d8;
-      --court-wood-2: #ebd5c3;
-      --out-zone: #cbd8e6;
-      --net-color: #334155;
+      --font-main: 'Inter', 'Noto Sans TC', system-ui, -apple-system, sans-serif;
     }
-
     * {
       box-sizing: border-box;
       -webkit-tap-highlight-color: transparent;
+      user-select: none;
     }
-
     html, body {
+      font-family: var(--font-main);
+      background-color: #000000;
+      color: #f4f4f5;
       margin: 0;
       padding: 0;
-      background: var(--bg-oled);
-      color: var(--text-main);
-      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang HK", "Noto Sans TC", sans-serif;
-      min-height: 100dvh;
+      overflow-x: hidden;
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: env(safe-area-inset-bottom);
     }
 
-    .app-shell {
-      max-width: 1380px;
-      margin: 0 auto;
-      padding: 14px;
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) 370px;
-      gap: 14px;
-      align-items: start;
-    }
-
-    @media (max-width: 980px) {
-      .app-shell {
-        grid-template-columns: 1fr;
-      }
-    }
-
-    .glass-card {
-      background: var(--panel-bg);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
-      border: 1px solid var(--panel-border);
-      border-radius: 16px;
-    }
-
-    .topbar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      padding: 12px 14px;
-      margin-bottom: 12px;
-    }
-
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-
-    .brand h1 {
-      margin: 0;
-      font-size: 16px;
-      font-weight: 700;
-      letter-spacing: 0.02em;
-    }
-
-    .badge {
-      font-size: 11px;
-      padding: 3px 8px;
-      border-radius: 999px;
-      background: rgba(255, 255, 255, 0.08);
-      color: var(--text-muted);
+    /* 玻璃擬態深色面板 */
+    .glass-panel {
+      background: rgba(18, 18, 22, 0.78);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
       border: 1px solid rgba(255, 255, 255, 0.1);
     }
 
-    .toolbar {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-    }
-
-    button, select, input {
-      font-family: inherit;
-      color: var(--text-main);
-    }
-
-    .btn {
-      background: rgba(255, 255, 255, 0.07);
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      border-radius: 10px;
-      padding: 7px 11px;
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
-      touch-action: manipulation;
-    }
-
-    .btn:hover { background: rgba(255, 255, 255, 0.13); }
-    .btn.active {
-      background: var(--accent-soft);
-      border-color: var(--accent);
-      color: #dbeafe;
-    }
-    .btn.danger {
-      border-color: rgba(248, 113, 113, 0.45);
-      color: #fecaca;
-    }
-
-    .board-wrap {
-      position: relative;
-      padding: 12px;
-    }
-
-    .board-stage {
-      position: relative;
-      width: 100%;
-      aspect-ratio: 16 / 10;
-      min-height: 360px;
-      border-radius: 14px;
-      overflow: hidden;
-      background: var(--out-zone);
-      border: 1px solid rgba(255, 255, 255, 0.16);
+    /* 球場防捲動觸控區 */
+    #courtBlueArea, #courtPlayArea, #drawOverlay {
       touch-action: none;
-      user-select: none;
     }
 
-    canvas.layer {
+    /* 棋子拖曳與平滑過渡動畫 */
+    .player-token {
       position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      display: block;
+      transform: translate(-50%, -50%);
+      touch-action: none;
+      cursor: grab;
+      z-index: 25;
+      transition: left 0.44s cubic-bezier(0.22, 1, 0.36, 1),
+                  top 0.44s cubic-bezier(0.22, 1, 0.36, 1),
+                  transform 0.14s ease,
+                  box-shadow 0.18s ease;
     }
-
-    #courtCanvas { z-index: 1; }
-    #overlayCanvas { z-index: 2; pointer-events: none; }
-    #drawCanvas { z-index: 3; }
-
-    .toast {
-      position: absolute;
-      left: 50%;
-      bottom: 14px;
-      transform: translateX(-50%);
-      z-index: 10;
-      background: rgba(0, 0, 0, 0.88);
-      border: 1px solid rgba(248, 113, 113, 0.72);
-      color: #fecaca;
-      padding: 7px 14px;
-      border-radius: 999px;
-      font-size: 12px;
-      font-weight: 600;
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.2s ease;
-      white-space: nowrap;
-    }
-
-    .toast.show { opacity: 1; }
-    .toast.ok {
-      border-color: rgba(52, 211, 153, 0.72);
-      color: #d1fae5;
-    }
-
-    .sidebar {
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-
-    .panel {
-      padding: 13px;
-    }
-
-    .panel-title {
-      margin: 0 0 10px;
-      font-size: 13px;
-      font-weight: 700;
-      color: #e4e4e7;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-    }
-
-    .grid-2 {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-    }
-
-    .grid-3 {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 6px;
-    }
-
-    .field {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-      margin-bottom: 8px;
-    }
-
-    .field label {
-      font-size: 11px;
-      color: var(--text-muted);
-    }
-
-    .field input, .field select {
-      background: #0b0b0e;
-      border: 1px solid rgba(255, 255, 255, 0.16);
-      border-radius: 8px;
-      padding: 7px 9px;
-      font-size: 12px;
-    }
-
-    .rot-bar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      background: rgba(255, 255, 255, 0.04);
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      border-radius: 10px;
-      padding: 8px 10px;
-      margin-bottom: 8px;
-      font-size: 12px;
-    }
-
-    .player-list {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      max-height: 240px;
-      overflow-y: auto;
-    }
-
-    .player-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      padding: 7px 9px;
-      border-radius: 10px;
-      background: rgba(255, 255, 255, 0.04);
-      border: 1px solid rgba(255, 255, 255, 0.07);
-      font-size: 12px;
-    }
-
-    .pos-pill {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      min-width: 30px;
-      padding: 2px 6px;
-      border-radius: 6px;
-      font-size: 11px;
-      font-weight: 700;
-      background: rgba(96, 165, 250, 0.22);
-      color: #dbeafe;
-    }
-
-    .meta-note {
-      font-size: 11px;
-      color: var(--text-muted);
-      margin-top: 6px;
-    }
-
-    /* 最底摺疊區：儲存與匯出（預設隱藏，三角形箭咀切換） */
-    .vt-footer-drawer {
-      margin-top: 4px;
-      background: #000000;
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      border-radius: 14px;
-      overflow: hidden;
-    }
-
-    .vt-drawer-toggle {
-      width: 100%;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 12px 14px;
-      background: #000000;
-      color: #f4f4f6;
-      border: 0;
-      font-size: 13px;
-      font-weight: 700;
-      cursor: pointer;
-      touch-action: manipulation;
-    }
-
-    .vt-caret {
-      font-size: 12px;
-      color: var(--text-muted);
-    }
-
-    .vt-drawer-body {
-      padding: 12px 14px 14px;
-      border-top: 1px solid rgba(255, 255, 255, 0.08);
-      background: #000000;
-    }
-
-    .vt-drawer-status {
-      margin: 8px 0 0;
-      font-size: 11px;
-      color: var(--text-muted);
-    }
-
-    /* Modal */
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(0, 0, 0, 0.72);
-      display: none;
-      align-items: center;
-      justify-content: center;
-      padding: 16px;
+    .player-token.dragging {
+      cursor: grabbing;
+      transition: none !important;
       z-index: 50;
+      transform: translate(-50%, -62%) scale(1.18);
+      box-shadow: 0 18px 34px rgba(0, 0, 0, 0.55), 0 0 0 3px rgba(255, 255, 255, 0.85) !important;
     }
-    .modal-backdrop.open { display: flex; }
-    .modal {
-      width: 100%;
-      max-width: 560px;
-      max-height: 85dvh;
-      overflow-y: auto;
-      padding: 16px;
+    .player-token.violation-shake {
+      box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.95), 0 0 24px rgba(239, 68, 68, 0.8) !important;
     }
-    .batch-grid {
-      display: grid;
-      grid-template-columns: 78px 1fr 78px 66px;
-      gap: 6px;
-      align-items: center;
-      margin-bottom: 6px;
+
+    /* 越位警示紅線動畫 */
+    @keyframes dashMove {
+      to { stroke-dashoffset: -24; }
+    }
+    .overlap-violation-line {
+      animation: dashMove 0.55s linear infinite;
+    }
+
+    /* 柔和自訂捲軸 */
+    ::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #000000;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.18);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(255, 255, 255, 0.32);
+    }
+
+    .color-dot.active {
+      transform: scale(1.2);
+      box-shadow: 0 0 0 2px #000000, 0 0 0 4px #ffffff;
+    }
+
+    /* 底部抽屜三角形旋轉 */
+    .drawer-arrow {
+      display: inline-block;
+      transition: transform 0.22s ease;
+    }
+    .drawer-open .drawer-arrow {
+      transform: rotate(90deg);
+    }
+
+    /* 雲端同步燈制動畫 */
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.85); }
+    }
+    .sync-pulse {
+      animation: pulseDot 1.1s ease-in-out infinite;
     }
   </style>
 </head>
-<body>
-  <div class="app-shell">
-    <div>
-      <div class="glass-card topbar">
-        <div class="brand">
-          <h1>排球戰術板</h1>
-          <span class="badge" id="modeBadge">半場 · 接發球</span>
+<body class="min-h-screen flex flex-col lg:flex-row bg-black text-zinc-100 pb-20 lg:pb-0">
+
+  <!-- 左側/頂部：排球場主畫布區 -->
+  <main class="flex-1 flex flex-col items-center justify-center p-2.5 sm:p-4 lg:p-5 relative min-h-[60vh] lg:h-screen overflow-hidden">
+
+    <!-- 頂部狀態、同步燈制與繪圖工具列 -->
+    <div class="w-full max-w-4xl flex flex-wrap items-center justify-between gap-2 mb-3 z-30">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-300 to-orange-400 flex items-center justify-center shadow-lg shadow-orange-400/20 shrink-0">
+          <svg class="w-5 h-5 text-zinc-950" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <circle cx="12" cy="12" r="10"/>
+            <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10"/>
+            <path d="M2 12h20"/>
+            <path d="M5.6 5.6c3.2 2.4 9.6 2.4 12.8 0"/>
+          </svg>
         </div>
-        <div class="toolbar">
-          <button class="btn active" id="viewHalfBtn" onclick="setViewMode('half')">半場</button>
-          <button class="btn" id="viewFullBtn" onclick="setViewMode('full')">全場</button>
-          <button class="btn active" id="rotModeBtn" onclick="toggleRotationMode()">輪轉防越位: 開</button>
-          <button class="btn active" id="zoneHintBtn" onclick="toggleZoneHint()">合法區: 開</button>
-          <button class="btn active" id="zoneNumBtn" onclick="toggleZoneNumbers()">1-6位: 開</button>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-base sm:text-lg font-extrabold tracking-tight leading-none text-white">排球戰術板</h1>
+            <!-- 最頂部雲端同步燈制 -->
+            <button id="syncLightBtn" title="點擊立即同步 Google Sheets"
+                    class="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-white/10 hover:bg-white/15 border border-white/15 text-[10px] font-bold transition active:scale-95">
+              <span id="syncDot" class="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.9)]"></span>
+              <span id="syncLabel" class="text-zinc-200">就緒</span>
+            </button>
+          </div>
+          <p class="text-[11px] text-zinc-400 mt-0.5" id="statusSubtitle">輪轉模式 · R1 · 接發球 · OH 跟 S</p>
         </div>
       </div>
 
-      <div class="glass-card board-wrap">
-        <div class="board-stage" id="boardStage">
-          <canvas class="layer" id="courtCanvas"></canvas>
-          <canvas class="layer" id="overlayCanvas"></canvas>
-          <canvas class="layer" id="drawCanvas"></canvas>
-          <div class="toast" id="toast"></div>
+      <!-- 畫筆工具列 -->
+      <div class="flex flex-wrap items-center gap-1 glass-panel rounded-xl p-1 shadow-xl">
+        <button data-tool="move" class="tool-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 transition bg-white text-black" title="移動棋子">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 9l-3 3 3 3M9 5l3-3 3 3M15 19l-3 3-3-3M19 9l3 3-3 3M2 12h20M12 2v20"/></svg>
+          <span class="hidden sm:inline">移動</span>
+        </button>
+        <button data-tool="pen" class="tool-btn px-2 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 transition text-zinc-300 hover:bg-white/10" title="自由畫筆">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+          <span class="hidden sm:inline">畫筆</span>
+        </button>
+        <button data-tool="arrow" class="tool-btn px-2 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 transition text-zinc-300 hover:bg-white/10" title="實線箭頭">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="5" y1="19" x2="19" y2="5"/><polyline points="10 5 19 5 19 14"/></svg>
+          <span class="hidden sm:inline">箭頭</span>
+        </button>
+        <button data-tool="dashed" class="tool-btn px-2 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 transition text-zinc-300 hover:bg-white/10" title="虛線">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-dasharray="4 3"><line x1="4" y1="12" x2="20" y2="12"/></svg>
+          <span class="hidden sm:inline">虛線</span>
+        </button>
+
+        <div class="w-px h-5 bg-white/15 mx-0.5"></div>
+
+        <!-- 畫筆顏色選擇 -->
+        <div class="flex items-center gap-1.5 px-1" id="colorPalette">
+          <button data-color="#1e293b" class="color-dot w-4 h-4 rounded-full bg-slate-800 border border-white/40 transition active" title="深灰"></button>
+          <button data-color="#e11d48" class="color-dot w-4 h-4 rounded-full bg-rose-600 transition" title="桃紅"></button>
+          <button data-color="#2563eb" class="color-dot w-4 h-4 rounded-full bg-blue-600 transition" title="海藍"></button>
+          <button data-color="#059669" class="color-dot w-4 h-4 rounded-full bg-emerald-600 transition" title="翠綠"></button>
+          <button data-color="#d97706" class="color-dot w-4 h-4 rounded-full bg-amber-600 transition" title="琥珀"></button>
         </div>
 
-        <div class="toolbar" style="margin-top: 10px; justify-content: space-between;">
-          <div class="toolbar">
-            <button class="btn" id="toolMoveBtn" onclick="setDrawTool('move')">拖曳棋子</button>
-            <button class="btn" id="toolPenBtn" onclick="setDrawTool('pen')">畫筆</button>
-            <button class="btn" id="toolArrowBtn" onclick="setDrawTool('arrow')">箭咀</button>
-            <button class="btn" id="toolDashBtn" onclick="setDrawTool('dash')">虛線</button>
-            <button class="btn" onclick="undoStroke()">還原</button>
-            <button class="btn danger" onclick="clearStrokes()">清除畫筆</button>
-          </div>
-          <div class="toolbar">
-            <button class="btn" onclick="animateTransition('base')">一鍵轉位 (Base)</button>
-          </div>
+        <div class="w-px h-5 bg-white/15 mx-0.5"></div>
+
+        <button id="undoDrawBtn" class="px-2 py-1.5 rounded-lg text-xs font-semibold text-zinc-300 hover:bg-white/10 transition" title="還原上一步">
+          還原
+        </button>
+        <button id="clearDrawBtn" class="px-2 py-1.5 rounded-lg text-xs font-semibold text-rose-400 hover:bg-rose-500/20 transition" title="清除所有畫筆">
+          清除
+        </button>
+      </div>
+    </div>
+
+    <!-- 越位違規 / 提示浮動 Toast -->
+    <div id="violationToast" class="pointer-events-none fixed top-16 left-1/2 -translate-x-1/2 lg:left-[calc(50%-185px)] z-50 transition-all duration-200 opacity-0 -translate-y-2">
+      <div id="toastInner" class="bg-red-600/95 backdrop-blur-md text-white px-4 py-2 rounded-full shadow-2xl border border-red-400/50 flex items-center gap-2 text-xs sm:text-sm font-bold whitespace-nowrap">
+        <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+          <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+          <line x1="12" y1="9" x2="12" y2="13"/>
+          <line x1="12" y1="17" x2="12.01" y2="17"/>
+        </svg>
+        <span id="violationText">違規：P4 不能越過 P3 左側</span>
+      </div>
+    </div>
+
+    <!-- 球場主容器 -->
+    <div id="courtOuterWrapper" class="relative w-full max-w-[540px] flex items-center justify-center">
+      <!-- 界外區：柔和霧藍灰 -->
+      <div id="courtBlueArea" class="relative w-full rounded-2xl shadow-[0_24px_60px_rgba(0,0,0,0.85)] overflow-hidden border border-white/15"
+           style="background: linear-gradient(145deg, #6f86a3 0%, #596f8c 100%); aspect-ratio: 1 / 1.05; padding: 6%;">
+
+        <!-- 內場木地板：柔和暖杏奶油色 -->
+        <div id="courtPlayArea" class="relative w-full h-full rounded-[2px] shadow-inner"
+             style="background: linear-gradient(180deg, #f3dab8 0%, #ecd0aa 50%, #f3dab8 100%);">
+
+          <!-- 背景 SVG：球場線條、合法移動區、區域號碼、約束線、跑位箭頭、違規紅線 -->
+          <svg id="courtSvg" class="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 100 100" preserveAspectRatio="none">
+            <defs>
+              <marker id="arrowSetter" markerWidth="6" markerHeight="6" refX="4.5" refY="3" orient="auto">
+                <path d="M0,0 L6,3 L0,6 Z" fill="#b45309" />
+              </marker>
+            </defs>
+
+            <!-- 柔和木紋細節 -->
+            <g opacity="0.16" stroke="#a67c52" stroke-width="0.28">
+              <line x1="0" y1="8" x2="100" y2="8"/><line x1="0" y1="16" x2="100" y2="16"/>
+              <line x1="0" y1="24" x2="100" y2="24"/><line x1="0" y1="32" x2="100" y2="32"/>
+              <line x1="0" y1="40" x2="100" y2="40"/><line x1="0" y1="48" x2="100" y2="48"/>
+              <line x1="0" y1="56" x2="100" y2="56"/><line x1="0" y1="64" x2="100" y2="64"/>
+              <line x1="0" y1="72" x2="100" y2="72"/><line x1="0" y1="80" x2="100" y2="80"/>
+              <line x1="0" y1="88" x2="100" y2="88"/><line x1="0" y1="96" x2="100" y2="96"/>
+            </g>
+
+            <g id="legalZoneGroup"></g>
+            <g id="courtLinesGroup"></g>
+            <g id="zoneNumbersGroup"></g>
+            <g id="constraintLinesGroup"></g>
+            <g id="presetArrowsGroup"></g>
+            <g id="violationLinesGroup"></g>
+          </svg>
+
+          <!-- 自由繪圖層 -->
+          <svg id="drawOverlay" class="absolute inset-0 w-full h-full z-10 pointer-events-none" viewBox="0 0 100 100" preserveAspectRatio="none"></svg>
+
+          <!-- 球員棋子容器 -->
+          <div id="playersLayer" class="absolute inset-0 z-20"></div>
         </div>
       </div>
     </div>
 
-    <aside class="sidebar">
-      <section class="glass-card panel">
-        <div class="panel-title">
-          <span>輪轉與攻防狀態</span>
-          <span class="badge" id="liberoStatus">L: 自動</span>
-        </div>
-        <div class="rot-bar">
-          <button class="btn" onclick="rotateTeam(-1)">↺ 逆轉</button>
-          <div><strong id="rotLabel">輪轉 R1</strong> · <span id="phaseLabel">接發球</span></div>
-          <button class="btn" onclick="rotateTeam(1)">順轉 ↻</button>
-        </div>
-        <div class="grid-2" style="margin-bottom: 8px;">
-          <button class="btn active" id="phaseRecBtn" onclick="setPhase('receive')">接發球 (Receive)</button>
-          <button class="btn" id="phaseSrvBtn" onclick="setPhase('serve')">發球佈防 (Serve)</button>
-        </div>
-        <div class="grid-2" style="margin-bottom: 8px;">
-          <select id="presetSelect" class="btn" style="text-align:left;">
-            <option value="oh_l_s_short">傳統 OH + L 接發 (S最短)</option>
-            <option value="op_rec_s_short">OP 接發模式 (S最短)</option>
-            <option value="oh_follow_s">OH 跟 S 接發</option>
-            <option value="mb_follow_s">MB 跟 S 接發</option>
-          </select>
-          <button class="btn active" onclick="applyReceivePreset()">套用企位</button>
-        </div>
-        <div class="grid-2">
-          <button class="btn" onclick="toggleManualLibero()">手動換 L / 復原</button>
-          <button class="btn" id="switchLiberoBtn" onclick="switchLiberoL1L2()">切 L1 / L2</button>
-        </div>
-      </section>
+    <!-- 底部簡易圖例 -->
+    <div class="w-full max-w-4xl flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 mt-3 text-[11px] text-zinc-400">
+      <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-300 inline-block"></span>二傳 (S)</span>
+      <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-sky-400 inline-block"></span>主攻 (OH)</span>
+      <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-400 inline-block"></span>副攻 (MB)</span>
+      <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-violet-400 inline-block"></span>接應 (OP)</span>
+      <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-rose-400 inline-block"></span>自由球員 (L1/L2)</span>
+      <span class="text-zinc-500 hidden sm:inline">| 點擊棋子編輯 · 拖曳時自動顯示合法綠區</span>
+    </div>
+  </main>
 
-      <section class="glass-card panel">
-        <div class="panel-title">
-          <span>球隊與預設名單</span>
-          <button class="btn" onclick="openBatchModal()">管理名單</button>
-        </div>
-        <div class="grid-2" style="margin-bottom: 8px;">
-          <select id="teamSelect" class="btn" style="text-align:left;" onchange="switchTeam(this.value)"></select>
-          <button class="btn" onclick="addTeam()">+ 新增球隊</button>
-        </div>
-        <div class="grid-3" style="margin-bottom: 8px;">
-          <button class="btn" onclick="renameTeam()">重新命名</button>
-          <button class="btn" onclick="resetDefaultTeams()">重設預設</button>
-          <button class="btn danger" onclick="deleteTeam()">刪除球隊</button>
-        </div>
-        <div class="player-list" id="playerList"></div>
-        <div class="meta-note" id="teamUpdatedAt">更新時間：本機預設</div>
-      </section>
+  <!-- 右側/底部：OLED 純黑玻璃擬態控制面板 -->
+  <aside class="w-full lg:w-[375px] glass-panel border-t lg:border-t-0 lg:border-l border-white/10 p-4 flex flex-col gap-3.5 lg:h-screen lg:overflow-y-auto z-30">
 
-      <section class="glass-card panel" id="editPanel">
-        <div class="panel-title">
-          <span>編輯選中球員</span>
-          <span class="badge" id="selectedSlotBadge">未選取</span>
+    <!-- 區塊 0：多隊伍預設球員名單管理 -->
+    <section class="space-y-2.5 bg-white/[0.04] border border-white/10 rounded-2xl p-3.5">
+      <div class="flex items-center justify-between">
+        <h2 class="text-xs font-bold text-amber-300 flex items-center gap-1.5">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          球隊與預設名單
+        </h2>
+        <button id="openRosterModalBtn" class="px-2.5 py-1.5 rounded-lg bg-amber-300/20 hover:bg-amber-300/30 border border-amber-300/40 text-amber-200 text-[11px] font-bold transition min-h-[34px]">
+          管理名單
+        </button>
+      </div>
+
+      <select id="teamSelect" class="w-full px-3 py-2.5 rounded-xl bg-black/70 border border-white/15 text-xs font-bold text-white focus:outline-none focus:border-amber-300 cursor-pointer min-h-[42px]"></select>
+
+      <div class="grid grid-cols-3 gap-1.5">
+        <button id="addTeamBtn" class="py-2 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-bold text-emerald-300 transition min-h-[38px]">
+          + 新增球隊
+        </button>
+        <button id="renameTeamBtn" class="py-2 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-bold text-zinc-200 transition min-h-[38px]">
+          重新命名
+        </button>
+        <button id="deleteTeamBtn" class="py-2 rounded-lg bg-white/10 hover:bg-rose-500/25 text-[11px] font-bold text-rose-300 transition min-h-[38px]">
+          刪除球隊
+        </button>
+      </div>
+    </section>
+
+    <!-- 區塊 1：操作模式與視角 -->
+    <section class="space-y-2.5">
+      <h2 class="text-[11px] font-bold uppercase tracking-widest text-zinc-400">操作模式與視角</h2>
+
+      <div class="grid grid-cols-2 gap-1.5 bg-black/60 p-1 rounded-xl border border-white/10">
+        <button id="modeFreeBtn" class="py-2 rounded-lg text-xs font-bold transition text-zinc-400 hover:text-white min-h-[40px]">
+          自由模式
+        </button>
+        <button id="modeRotationBtn" class="py-2 rounded-lg text-xs font-bold transition bg-white text-black shadow min-h-[40px]">
+          輪轉模式 (鎖定)
+        </button>
+      </div>
+
+      <div class="grid grid-cols-2 gap-1.5 bg-black/60 p-1 rounded-xl border border-white/10">
+        <button id="viewHalfBtn" class="py-2 rounded-lg text-xs font-bold transition bg-amber-300 text-zinc-950 shadow min-h-[40px]">
+          半場視角
+        </button>
+        <button id="viewFullBtn" class="py-2 rounded-lg text-xs font-bold transition text-zinc-400 hover:text-white min-h-[40px]">
+          全場視角
+        </button>
+      </div>
+    </section>
+
+    <!-- 區塊 2：輪轉控制 (R1-R6) 與雙自由球員 -->
+    <section class="space-y-3 bg-white/[0.04] border border-white/10 rounded-2xl p-3.5">
+      <div class="flex items-center justify-between">
+        <h2 class="text-xs font-bold text-amber-300 flex items-center gap-1.5">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+          輪轉控制 (R1–R6)
+        </h2>
+        <div class="flex items-center gap-1">
+          <button id="prevRotationBtn" class="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-bold text-white transition" title="上一輪">◀</button>
+          <button id="nextRotationBtn" class="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-bold text-white transition" title="下一輪">▶</button>
         </div>
-        <div class="grid-3">
-          <div class="field">
-            <label>姓名</label>
-            <input id="editName" type="text" placeholder="球員名" oninput="updateSelectedPlayer()" />
+      </div>
+
+      <div class="grid grid-cols-6 gap-1.5" id="rotationButtons">
+        <button data-r="1" class="rot-btn py-2.5 rounded-lg text-xs font-extrabold transition bg-white text-black shadow">R1</button>
+        <button data-r="2" class="rot-btn py-2.5 rounded-lg text-xs font-extrabold transition bg-white/10 text-zinc-300 hover:bg-white/20">R2</button>
+        <button data-r="3" class="rot-btn py-2.5 rounded-lg text-xs font-extrabold transition bg-white/10 text-zinc-300 hover:bg-white/20">R3</button>
+        <button data-r="4" class="rot-btn py-2.5 rounded-lg text-xs font-extrabold transition bg-white/10 text-zinc-300 hover:bg-white/20">R4</button>
+        <button data-r="5" class="rot-btn py-2.5 rounded-lg text-xs font-extrabold transition bg-white/10 text-zinc-300 hover:bg-white/20">R5</button>
+        <button data-r="6" class="rot-btn py-2.5 rounded-lg text-xs font-extrabold transition bg-white/10 text-zinc-300 hover:bg-white/20">R6</button>
+      </div>
+
+      <!-- 雙自由球員 L1/L2 設定 -->
+      <div class="pt-1 border-t border-white/10 space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] text-zinc-300 font-semibold">自動自由球員輪替 (MB ↔ L)</span>
+          <input id="autoLiberoToggle" type="checkbox" checked class="w-4 h-4 accent-rose-400 rounded cursor-pointer">
+        </div>
+        <div class="grid grid-cols-3 gap-1.5">
+          <button id="liberoNoneBtn" class="lib-btn py-2 rounded-lg text-[11px] font-bold transition bg-white/10 text-zinc-400 hover:text-white">不使用 L</button>
+          <button id="liberoL1Btn" class="lib-btn py-2 rounded-lg text-[11px] font-bold transition bg-rose-500/30 border border-rose-400/60 text-rose-200">L1 接發</button>
+          <button id="liberoL2Btn" class="lib-btn py-2 rounded-lg text-[11px] font-bold transition bg-white/10 text-zinc-400 hover:text-white">L2 防守</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 區塊 3：戰術預設與轉位 (Receive / Serve / Transition) -->
+    <section class="space-y-3 bg-white/[0.04] border border-white/10 rounded-2xl p-3.5">
+      <h2 class="text-xs font-bold text-sky-300 flex items-center gap-1.5">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M9 21V9"/></svg>
+        戰術企位與攻守轉位
+      </h2>
+
+      <!-- 接發球 Receive vs 發球佈防 Serve -->
+      <div class="grid grid-cols-2 gap-1.5 bg-black/60 p-1 rounded-xl border border-white/10">
+        <button id="phaseReceiveBtn" class="py-2 rounded-lg text-xs font-bold transition bg-sky-500 text-zinc-950 shadow min-h-[38px]">
+          接發球 (Receive)
+        </button>
+        <button id="phaseServeBtn" class="py-2 rounded-lg text-xs font-bold transition text-zinc-400 hover:text-white min-h-[38px]">
+          發球佈防 (Serve)
+        </button>
+      </div>
+
+      <!-- 排位系統 -->
+      <div class="grid grid-cols-2 gap-1.5">
+        <button id="sysOHBtn" class="sys-btn py-2 px-2 rounded-lg text-xs font-bold transition bg-sky-500/20 border border-sky-400/50 text-sky-200 min-h-[38px]">
+          OH 跟 S (傳統)
+        </button>
+        <button id="sysMBBtn" class="sys-btn py-2 px-2 rounded-lg text-xs font-bold transition bg-white/5 border border-white/10 text-zinc-400 hover:text-white min-h-[38px]">
+          MB 跟 S
+        </button>
+      </div>
+
+      <!-- 接發球陣型 -->
+      <div class="grid grid-cols-1 gap-1.5">
+        <button id="formTradBtn" class="form-btn py-2 px-3 rounded-lg text-xs font-bold transition text-left bg-amber-400/20 border border-amber-300/50 text-amber-200 flex items-center justify-between min-h-[40px]">
+          <span>傳統 3 人接發 (OH + L 為主)</span>
+          <span class="text-[10px] opacity-80">推薦</span>
+        </button>
+        <button id="formOPBtn" class="form-btn py-2 px-3 rounded-lg text-xs font-bold transition text-left bg-white/5 border border-white/10 text-zinc-400 hover:text-white flex items-center justify-between min-h-[40px]">
+          <span>OP 參與接發模式</span>
+          <span class="text-[10px] opacity-70">解放主攻</span>
+        </button>
+      </div>
+
+      <!-- 套用接發球 & 一鍵轉位按鈕 -->
+      <div class="grid grid-cols-2 gap-1.5 pt-1">
+        <button id="applyPresetBtn" class="py-2.5 px-2 rounded-xl bg-white hover:bg-zinc-200 text-black text-xs font-extrabold transition active:scale-[0.98] min-h-[44px]">
+          套用預設企位
+        </button>
+        <button id="transitionBtn" class="py-2.5 px-2 rounded-xl bg-gradient-to-r from-emerald-400 to-teal-400 hover:brightness-105 text-zinc-950 text-xs font-extrabold transition active:scale-[0.98] min-h-[44px]">
+          轉位 → 進攻/防守
+        </button>
+      </div>
+    </section>
+
+    <!-- 區塊 4：輔助顯示開關 -->
+    <section class="space-y-2">
+      <h2 class="text-[11px] font-bold uppercase tracking-widest text-zinc-400">視覺輔助標記</h2>
+      <div class="grid grid-cols-1 gap-1.5 text-xs">
+        <label class="flex items-center justify-between p-2.5 rounded-xl bg-white/[0.04] border border-white/10 cursor-pointer">
+          <span class="text-zinc-200">顯示 1–6 號位標記</span>
+          <input id="toggleZones" type="checkbox" checked class="w-4 h-4 accent-amber-300 cursor-pointer">
+        </label>
+        <label class="flex items-center justify-between p-2.5 rounded-xl bg-white/[0.04] border border-white/10 cursor-pointer">
+          <span class="text-zinc-200">顯示輪轉連帶關係線</span>
+          <input id="toggleConstraints" type="checkbox" checked class="w-4 h-4 accent-white cursor-pointer">
+        </label>
+        <label class="flex items-center justify-between p-2.5 rounded-xl bg-white/[0.04] border border-white/10 cursor-pointer">
+          <span class="text-zinc-200">顯示二傳 (S) 最短跑位箭頭</span>
+          <input id="toggleArrows" type="checkbox" checked class="w-4 h-4 accent-amber-400 cursor-pointer">
+        </label>
+      </div>
+    </section>
+
+    <!-- 目前輪轉位置一覽 -->
+    <section class="space-y-2 pt-2 border-t border-white/10">
+      <div class="flex items-center justify-between">
+        <h2 class="text-[11px] font-bold uppercase tracking-widest text-zinc-400">當前 P1–P6 站位</h2>
+        <span class="text-[10px] text-zinc-500">網前：P4·P3·P2</span>
+      </div>
+      <div class="grid grid-cols-3 gap-1.5 text-center text-[11px]" id="posSummaryGrid"></div>
+    </section>
+
+    <!-- 底部預設收合三角形抽屜：儲存、雲端同步與匯出分享 -->
+    <section id="bottomDrawer" class="mt-auto bg-white/[0.04] border border-white/10 rounded-2xl overflow-hidden">
+      <button id="toggleDrawerBtn" type="button"
+              class="w-full px-3.5 py-3 flex items-center justify-between text-left hover:bg-white/5 transition min-h-[46px]">
+        <span class="flex items-center gap-2 text-xs font-bold text-zinc-200">
+          <span class="drawer-arrow text-amber-300 text-sm leading-none">▸</span>
+          儲存、雲端同步與匯出分享
+        </span>
+        <span id="lastSyncMini" class="text-[10px] text-zinc-500">未同步</span>
+      </button>
+
+      <div id="drawerContent" class="hidden px-3.5 pb-3.5 pt-1 space-y-3 border-t border-white/10">
+        <!-- Google Apps Script 連結與手動同步 -->
+        <div class="space-y-2">
+          <label class="block text-[10px] font-bold text-zinc-400 uppercase tracking-wider">Google Apps Script 同步網址</label>
+          <input id="gasUrlInput" type="url"
+                 class="w-full px-2.5 py-2 rounded-lg bg-black/70 border border-white/15 text-[11px] text-zinc-200 focus:outline-none focus:border-amber-300"
+                 placeholder="https://script.google.com/macros/s/.../exec" />
+          <div class="grid grid-cols-2 gap-1.5">
+            <button id="cloudPullBtn" class="py-2 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-200 text-xs font-bold transition min-h-[40px]">
+              從雲端讀取
+            </button>
+            <button id="cloudPushBtn" class="py-2 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 text-xs font-bold transition min-h-[40px]">
+              立即上傳
+            </button>
           </div>
-          <div class="field">
-            <label>位置代號</label>
-            <select id="editRole" onchange="updateSelectedPlayer()">
-              <option value="S">S</option>
-              <option value="OH">OH</option>
-              <option value="MB">MB</option>
-              <option value="OP">OP</option>
-              <option value="L">L</option>
+        </div>
+
+        <div class="h-px bg-white/10"></div>
+
+        <!-- PNG 與 JSON 匯出/匯入 -->
+        <div class="grid grid-cols-2 gap-1.5">
+          <button id="exportPngBtn" class="col-span-2 py-2.5 rounded-xl bg-gradient-to-r from-amber-300 to-orange-400 hover:brightness-105 text-zinc-950 text-xs font-extrabold flex items-center justify-center gap-1.5 transition active:scale-[0.98] min-h-[42px]">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            匯出戰術截圖 (PNG)
+          </button>
+          <button id="exportJsonBtn" class="py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold transition min-h-[40px]">
+            匯出備份 JSON
+          </button>
+          <label class="py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold text-center cursor-pointer transition flex items-center justify-center min-h-[40px]">
+            匯入備份 JSON
+            <input id="importJsonInput" type="file" accept=".json,application/json" class="hidden">
+          </label>
+        </div>
+        <p class="text-[10px] text-zinc-500 text-center">名單與站位會自動儲存於瀏覽器 localStorage</p>
+      </div>
+    </section>
+  </aside>
+
+  <!-- 手機版單手快捷底部操作列 (只在小螢幕顯示) -->
+  <nav class="lg:hidden fixed bottom-0 left-0 right-0 z-40 glass-panel border-t border-white/15 px-3 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] flex items-center gap-2">
+    <button id="mobilePrevRot" class="w-11 h-11 rounded-xl bg-white/10 active:bg-white/20 text-white font-bold text-sm flex items-center justify-center shrink-0">◀</button>
+    <div id="mobileRotBadge" class="w-12 h-11 rounded-xl bg-black/70 border border-white/15 text-amber-300 font-extrabold text-sm flex items-center justify-center shrink-0">R1</div>
+    <button id="mobileNextRot" class="w-11 h-11 rounded-xl bg-white/10 active:bg-white/20 text-white font-bold text-sm flex items-center justify-center shrink-0">▶</button>
+    <button id="mobileApplyBtn" class="flex-1 h-11 rounded-xl bg-white text-black font-extrabold text-xs active:scale-95 transition">套用企位</button>
+    <button id="mobileTransBtn" class="flex-1 h-11 rounded-xl bg-gradient-to-r from-emerald-400 to-teal-400 text-zinc-950 font-extrabold text-xs active:scale-95 transition">轉位</button>
+  </nav>
+
+  <!-- 編輯球員資料 Modal -->
+  <div id="editModal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div class="glass-panel rounded-2xl w-full max-w-xs p-5 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-extrabold text-white">編輯球員資料</h3>
+        <button id="closeModalBtn" class="text-zinc-400 hover:text-white p-1 rounded-lg hover:bg-white/10 transition">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs text-zinc-400 mb-1">球員姓名</label>
+          <input id="editNameInput" type="text" placeholder="例如：陳大文" class="w-full px-3 py-2 rounded-xl bg-black/70 border border-white/15 text-sm text-white focus:outline-none focus:border-amber-300">
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs text-zinc-400 mb-1">位置代號</label>
+            <select id="editRoleSelect" class="w-full px-3 py-2 rounded-xl bg-black/70 border border-white/15 text-sm text-white focus:outline-none focus:border-amber-300">
+              <option value="S">S (二傳)</option>
+              <option value="OH">OH (主攻)</option>
+              <option value="MB">MB (副攻)</option>
+              <option value="OP">OP (接應)</option>
+              <option value="L">L (自由球員)</option>
             </select>
           </div>
-          <div class="field">
-            <label>背號</label>
-            <input id="editNum" type="text" placeholder="#" oninput="updateSelectedPlayer()" />
+          <div>
+            <label class="block text-xs text-zinc-400 mb-1">背號</label>
+            <input id="editNumInput" type="number" min="1" max="99" class="w-full px-3 py-2 rounded-xl bg-black/70 border border-white/15 text-sm text-white focus:outline-none focus:border-amber-300">
           </div>
         </div>
-      </section>
+      </div>
 
-      <!-- 最底摺疊區：儲存與匯出（預設隱藏，三角形箭咀切換） -->
-      <section class="vt-footer-drawer" id="vtStorageSection">
-        <button
-          type="button"
-          class="vt-drawer-toggle"
-          id="vtStorageToggle"
-          aria-expanded="false"
-          aria-controls="vtStorageBody"
-          onclick="toggleStorageDrawer()"
-        >
-          <span>儲存與匯出</span>
-          <span class="vt-caret" id="vtStorageCaret" aria-hidden="true">▸</span>
-        </button>
-
-        <div class="vt-drawer-body" id="vtStorageBody" hidden>
-          <div class="grid-2" style="margin-bottom: 8px;">
-            <button type="button" class="btn" onclick="exportJson()">匯出 JSON</button>
-            <button type="button" class="btn" onclick="document.getElementById('importJsonInput').click()">匯入 JSON</button>
-            <button type="button" class="btn" onclick="exportPng()">匯出 PNG</button>
-            <button type="button" class="btn active" onclick="syncAllToCloud()">同步 Google Sheet</button>
-          </div>
-          <div class="field" style="margin-bottom: 4px;">
-            <label>Google Apps Script /exec 網址</label>
-            <input
-              id="gasUrlInput"
-              type="url"
-              value="https://script.google.com/macros/s/AKfycbxqc2ueNfhTwAG3lRG_0mLEFbsztPyr6TSQGcxQ6Zka0Qk75RvKvXO12rAq1GTENnU9Fg/exec"
-              placeholder="https://script.google.com/macros/s/.../exec"
-              onchange="saveGasUrl(this.value)"
-            />
-          </div>
-          <input type="file" id="importJsonInput" accept=".json,application/json" hidden onchange="importJson(event)" />
-          <p class="vt-drawer-status" id="vtStorageStatus">已自動儲存於本機 (localStorage)</p>
-        </div>
-      </section>
-    </aside>
+      <div class="flex gap-2 pt-2">
+        <button id="cancelModalBtn" class="flex-1 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-zinc-200 transition">取消</button>
+        <button id="saveModalBtn" class="flex-1 py-2.5 rounded-xl bg-amber-300 hover:bg-amber-200 text-xs font-extrabold text-zinc-950 transition">儲存</button>
+      </div>
+    </div>
   </div>
 
-  <!-- 批次管理名單 Modal -->
-  <div class="modal-backdrop" id="batchModal">
-    <div class="glass-card modal">
-      <div class="panel-title">
-        <span>批次管理當前球隊名單（8 人含 L1/L2）</span>
-        <button class="btn" onclick="closeBatchModal()">關閉</button>
+  <!-- 管理名單 / 批次編輯預設球員 Modal -->
+  <div id="rosterModal" class="fixed inset-0 bg-black/85 backdrop-blur-sm z-50 hidden items-center justify-center p-3 sm:p-4">
+    <div class="glass-panel rounded-2xl w-full max-w-lg max-h-[88vh] flex flex-col p-5 shadow-2xl border border-white/15">
+      <div class="flex items-center justify-between pb-3 border-b border-white/10">
+        <div>
+          <h3 class="text-base font-extrabold text-white">管理預設球員名單</h3>
+          <p class="text-[11px] text-amber-300 mt-0.5" id="rosterModalTeamName">當前球隊：預設球隊 A</p>
+        </div>
+        <button id="closeRosterModalBtn" class="text-zinc-400 hover:text-white p-1.5 rounded-lg hover:bg-white/10 transition">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
       </div>
-      <div id="batchRows"></div>
-      <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:10px;">
-        <button class="btn" onclick="closeBatchModal()">取消</button>
-        <button class="btn active" onclick="saveBatchRoster()">儲存並套用</button>
+
+      <div id="rosterFormList" class="flex-1 overflow-y-auto py-3 space-y-2 pr-1"></div>
+
+      <div class="flex gap-2 pt-3 border-t border-white/10">
+        <button id="cancelRosterBtn" class="flex-1 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-zinc-200 transition">取消</button>
+        <button id="applyRosterBtn" class="flex-1 py-2.5 rounded-xl bg-amber-300 hover:bg-amber-200 text-xs font-extrabold text-zinc-950 transition">套用到球場並同步</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 隊伍名稱輸入 Modal -->
+  <div id="teamNameModal" class="fixed inset-0 bg-black/85 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div class="glass-panel rounded-2xl w-full max-w-xs p-5 shadow-2xl space-y-4 border border-white/15">
+      <h3 id="teamNameModalTitle" class="text-base font-extrabold text-white">新增球隊</h3>
+      <input id="teamNameInput" type="text" placeholder="請輸入球隊名稱" class="w-full px-3 py-2.5 rounded-xl bg-black/70 border border-white/15 text-sm text-white focus:outline-none focus:border-amber-300">
+      <div class="flex gap-2">
+        <button id="cancelTeamNameBtn" class="flex-1 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-zinc-200 transition">取消</button>
+        <button id="confirmTeamNameBtn" class="flex-1 py-2.5 rounded-xl bg-amber-300 hover:bg-amber-200 text-xs font-extrabold text-zinc-950 transition">確認</button>
       </div>
     </div>
   </div>
 
   <script>
-    const STORAGE_KEY = 'VolleyballTactics_v3';
-    const DRAWER_KEY = 'VolleyballTactics_StorageOpen_v1';
-    const GAS_KEY = 'VolleyballTactics_GasUrl_v1';
+    const STORAGE_KEY = 'volleyball_tactics_board_v2';
+    const GAS_URL_KEY = 'volleyball_tactics_gas_url_v1';
     const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbxqc2ueNfhTwAG3lRG_0mLEFbsztPyr6TSQGcxQ6Zka0Qk75RvKvXO12rAq1GTENnU9Fg/exec';
 
-    const SLOT_COORDS = {
-      1: { x: 0.80, y: 0.76 },
-      2: { x: 0.80, y: 0.34 },
-      3: { x: 0.50, y: 0.34 },
-      4: { x: 0.20, y: 0.34 },
-      5: { x: 0.20, y: 0.76 },
-      6: { x: 0.50, y: 0.76 }
+    const state = {
+      mode: 'rotation',          // 'free' | 'rotation'
+      view: 'half',              // 'half' | 'full'
+      rotation: 1,               // 1 ~ 6
+      phase: 'RECEIVE',          // 'RECEIVE' | 'SERVE'
+      isTransitioned: false,
+      system: 'OH_FOLLOW_S',     // 'OH_FOLLOW_S' | 'MB_FOLLOW_S'
+      formation: 'TRADITIONAL',  // 'TRADITIONAL' | 'OP_RECEIVE'
+      autoLibero: true,
+      activeLibero: 'L1',        // 'NONE' | 'L1' | 'L2'
+      showZones: true,
+      showConstraints: true,
+      showArrows: true,
+      tool: 'move',
+      drawColor: '#1e293b',
+      editingPlayerId: null,
     };
 
-    // R0..R5 × 接發(receive) / 發球(serve) 獨立企位偏移
-    const PHASE_OFFSETS = {
-      receive: {
-        S:  { x: 0.66, y: 0.16 },
-        OH: { x: 0.23, y: 0.66 },
-        MB: { x: 0.50, y: 0.33 },
-        OP: { x: 0.82, y: 0.35 },
-        L:  { x: 0.50, y: 0.76 }
+    const defaultPlayers = {
+      S:   { id: 'S',   label: 'S',   role: 'S',  name: '二傳',   number: 1 },
+      OH1: { id: 'OH1', label: 'OH1', role: 'OH', name: '主攻1',  number: 4 },
+      OH2: { id: 'OH2', label: 'OH2', role: 'OH', name: '主攻2',  number: 7 },
+      MB1: { id: 'MB1', label: 'MB1', role: 'MB', name: '副攻1',  number: 12 },
+      MB2: { id: 'MB2', label: 'MB2', role: 'MB', name: '副攻2',  number: 15 },
+      OP:  { id: 'OP',  label: 'OP',  role: 'OP', name: '接應',   number: 9 },
+      L1:  { id: 'L1',  label: 'L1',  role: 'L',  name: '自由1',  number: 2 },
+      L2:  { id: 'L2',  label: 'L2',  role: 'L',  name: '自由2',  number: 10 },
+    };
+
+    const defaultTeams = [
+      {
+        id: 'team_default_a',
+        name: '預設球隊 A',
+        players: JSON.parse(JSON.stringify(defaultPlayers)),
       },
-      serve: {
-        S:  { x: 0.74, y: 0.22 },
-        OH: { x: 0.18, y: 0.34 },
-        MB: { x: 0.50, y: 0.28 },
-        OP: { x: 0.84, y: 0.28 },
-        L:  { x: 0.50, y: 0.84 }
-      }
-    };
+      {
+        id: 'team_boys_varsity',
+        name: '校隊男子組',
+        players: {
+          S:   { id: 'S',   label: 'S',   role: 'S',  name: '陳柏霖', number: 1 },
+          OH1: { id: 'OH1', label: 'OH1', role: 'OH', name: '張家豪', number: 4 },
+          OH2: { id: 'OH2', label: 'OH2', role: 'OH', name: '李浩然', number: 7 },
+          MB1: { id: 'MB1', label: 'MB1', role: 'MB', name: '王俊傑', number: 12 },
+          MB2: { id: 'MB2', label: 'MB2', role: 'MB', name: '黃宇軒', number: 15 },
+          OP:  { id: 'OP',  label: 'OP',  role: 'OP', name: '林子峰', number: 9 },
+          L1:  { id: 'L1',  label: 'L1',  role: 'L',  name: '吳偉倫', number: 2 },
+          L2:  { id: 'L2',  label: 'L2',  role: 'L',  name: '鄭嘉誠', number: 18 },
+        },
+      },
+      {
+        id: 'team_girls_varsity',
+        name: '校隊女子組',
+        players: {
+          S:   { id: 'S',   label: 'S',   role: 'S',  name: '陳思穎', number: 3 },
+          OH1: { id: 'OH1', label: 'OH1', role: 'OH', name: '黃雅雯', number: 5 },
+          OH2: { id: 'OH2', label: 'OH2', role: 'OH', name: '林詩琪', number: 8 },
+          MB1: { id: 'MB1', label: 'MB1', role: 'MB', name: '張慧儀', number: 11 },
+          MB2: { id: 'MB2', label: 'MB2', role: 'MB', name: '梁詠琳', number: 14 },
+          OP:  { id: 'OP',  label: 'OP',  role: 'OP', name: '何嘉敏', number: 6 },
+          L1:  { id: 'L1',  label: 'L1',  role: 'L',  name: '周穎欣', number: 1 },
+          L2:  { id: 'L2',  label: 'L2',  role: 'L',  name: '劉子晴', number: 16 },
+        },
+      },
+    ];
 
-    function createDefaultTeams() {
-      const now = new Date().toLocaleString('zh-HK');
-      const makeRoster = (prefix, sNum, oh1Num, oh2Num, mb1Num, mb2Num, opNum) => ([
-        { id: 'p_s',   name: `${prefix} S`,   role: 'S',  num: sNum },
-        { id: 'p_oh1', name: `${prefix} OH1`, role: 'OH', num: oh1Num },
-        { id: 'p_mb1', name: `${prefix} MB1`, role: 'MB', num: mb1Num },
-        { id: 'p_op',  name: `${prefix} OP`,  role: 'OP', num: opNum },
-        { id: 'p_oh2', name: `${prefix} OH2`, role: 'OH', num: oh2Num },
-        { id: 'p_mb2', name: `${prefix} MB2`, role: 'MB', num: mb2Num },
-        { id: 'p_l1',  name: `${prefix} L1`,  role: 'L',  num: '1' },
-        { id: 'p_l2',  name: `${prefix} L2`,  role: 'L',  num: '99' }
-      ]);
-      return [
-        { id: 'team_a', name: '預設球隊 A', updatedAt: now, roster: makeRoster('A', '2', '7', '11', '5', '12', '9') },
-        { id: 'team_m', name: '校隊男子組', updatedAt: now, roster: makeRoster('男', '4', '8', '14', '6', '15', '10') },
-        { id: 'team_w', name: '校隊女子組', updatedAt: now, roster: makeRoster('女', '1', '3', '13', '5', '16', '12') }
-      ];
+    let teams = JSON.parse(JSON.stringify(defaultTeams));
+    let activeTeamId = teams[0].id;
+    let players = teams[0].players;
+    let teamNameModalMode = 'add';
+    let lastSyncTime = null;
+    let syncDebounceTimer = null;
+
+    function getGasUrl() {
+      return (localStorage.getItem(GAS_URL_KEY) || DEFAULT_GAS_URL).trim();
     }
 
-    const state = {
-      viewMode: 'half',
-      rotationMode: true,
-      zoneHint: true,
-      zoneNumbers: true,
-      phase: 'receive',
-      tool: 'move',
-      rotation: 0,
-      activeTeamId: 'team_a',
-      teams: createDefaultTeams(),
-      lineup: [0, 1, 2, 3, 4, 5],
-      liberoOverride: false,
-      liberoActiveSlot: null,
-      liberoId: 'p_l1',
-      positions: {},
-      sStartPos: null,
-      faultPair: null,
-      selectedSlot: 1,
-      strokes: []
-    };
+    function setSyncStatus(status, label) {
+      const dot = document.getElementById('syncDot');
+      const txt = document.getElementById('syncLabel');
+      const mini = document.getElementById('lastSyncMini');
+      dot.className = 'w-2 h-2 rounded-full';
+      if (status === 'syncing') {
+        dot.classList.add('bg-amber-400', 'sync-pulse', 'shadow-[0_0_8px_rgba(251,191,36,0.9)]');
+        txt.textContent = label || '同步中...';
+      } else if (status === 'synced') {
+        dot.classList.add('bg-emerald-400', 'shadow-[0_0_8px_rgba(52,211,153,0.9)]');
+        txt.textContent = label || '已同步';
+        const now = new Date();
+        const pad = n => String(n).padStart(2, '0');
+        lastSyncTime = `${pad(now.getDate())}-${pad(now.getMonth() + 1)}-${now.getFullYear()} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+        if (mini) mini.textContent = `已同步 ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+      } else {
+        dot.classList.add('bg-rose-500', 'shadow-[0_0_8px_rgba(244,63,94,0.9)]');
+        txt.textContent = label || '離線/失敗';
+      }
+    }
 
-    const courtCanvas = document.getElementById('courtCanvas');
-    const overlayCanvas = document.getElementById('overlayCanvas');
-    const drawCanvas = document.getElementById('drawCanvas');
-    const stage = document.getElementById('boardStage');
+    async function cloudPush(silent = false) {
+      const url = getGasUrl();
+      if (!url) return;
+      setSyncStatus('syncing', '上傳中...');
+      try {
+        const payload = {
+          action: 'save',
+          teams,
+          activeTeamId,
+          state,
+          slotCoords,
+          drawings,
+          updatedAt: new Date().toISOString(),
+        };
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(payload),
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        setSyncStatus('synced', '已同步');
+        if (!silent) showToast('已同步上傳至 Google Sheets', 'info');
+      } catch (err) {
+        setSyncStatus('error', '同步失敗');
+        if (!silent) showToast('雲端上傳失敗，已暫存於本地', 'error');
+      }
+    }
 
-    let draggingSlot = null;
-    let dragOffset = { x: 0, y: 0 };
-    let currentStroke = null;
-    let animFrame = null;
+    async function cloudPull(silent = false) {
+      const url = getGasUrl();
+      if (!url) return;
+      setSyncStatus('syncing', '讀取中...');
+      try {
+        const sep = url.includes('?') ? '&' : '?';
+        const res = await fetch(`${url}${sep}action=load&t=${Date.now()}`);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        const payload = data && data.data ? data.data : data;
+        if (payload && Array.isArray(payload.teams) && payload.teams.length > 0) {
+          teams = payload.teams;
+          activeTeamId = payload.activeTeamId || teams[0].id;
+          syncActiveTeamPlayers();
+          if (payload.state) Object.assign(state, payload.state);
+          if (payload.slotCoords) slotCoords = payload.slotCoords;
+          if (Array.isArray(payload.drawings)) drawings = payload.drawings;
+          renderTeamSelect();
+          renderCourtLines();
+          renderDrawings();
+          renderPlayers();
+          saveToStorage(false);
+        }
+        setSyncStatus('synced', '已同步');
+        if (!silent) showToast('已從 Google Sheets 讀取最新名單', 'info');
+      } catch (err) {
+        setSyncStatus('error', '離線模式');
+        if (!silent) showToast('無法讀取雲端資料，請檢查 GAS 權限或網址', 'error');
+      }
+    }
+
+    function scheduleCloudPush() {
+      clearTimeout(syncDebounceTimer);
+      syncDebounceTimer = setTimeout(() => cloudPush(true), 1200);
+    }
 
     function getActiveTeam() {
-      return state.teams.find(t => t.id === state.activeTeamId) || state.teams[0];
+      return teams.find(t => t.id === activeTeamId) || teams[0];
     }
 
-    function getCourtRect() {
-      const w = stage.clientWidth;
-      const h = stage.clientHeight;
-      if (state.viewMode === 'half') {
-        const padX = w * 0.08;
-        const top = h * 0.14;
-        const bottom = h * 0.90;
-        return { x: padX, y: top, w: w - padX * 2, h: bottom - top, netY: top };
-      }
-      const padX = w * 0.07;
-      const top = h * 0.10;
-      const bottom = h * 0.92;
-      return { x: padX, y: top, w: w - padX * 2, h: bottom - top, netY: top + (bottom - top) * 0.5 };
-    }
-
-    function normToStage(nx, ny) {
-      const r = getCourtRect();
-      if (state.viewMode === 'half') {
-        return { x: r.x + nx * r.w, y: r.netY + ny * r.h };
-      }
-      const halfH = r.h * 0.5;
-      return { x: r.x + nx * r.w, y: r.netY + ny * halfH };
-    }
-
-    function stageToNorm(px, py) {
-      const r = getCourtRect();
-      if (state.viewMode === 'half') {
-        return { x: (px - r.x) / r.w, y: (py - r.netY) / r.h };
-      }
-      const halfH = r.h * 0.5;
-      return { x: (px - r.x) / r.w, y: (py - r.netY) / halfH };
-    }
-
-    function resetPositionsToRotation() {
-      state.positions = {};
-      for (let slot = 1; slot <= 6; slot++) {
-        const rotatedIdx = (slot - 1 + state.rotation) % 6;
-        const base = SLOT_COORDS[rotatedIdx + 1];
-        state.positions[slot] = { x: base.x, y: base.y };
-      }
-      if (!state.liberoOverride) applyAutoLiberoSwap();
-      updateLiberoBadge();
-    }
-
-    function applyAutoLiberoSwap() {
+    function syncActiveTeamPlayers() {
       const team = getActiveTeam();
-      const backSlots = [1, 6, 5];
-      let swapped = false;
-      for (const slot of backSlots) {
-        const player = team.roster[state.lineup[slot - 1]];
-        if (player && player.role === 'MB') {
-          state.liberoActiveSlot = slot;
-          state.liberoId = state.rotation % 2 === 0 ? 'p_l1' : 'p_l2';
-          swapped = true;
-          break;
-        }
-      }
-      if (!swapped) state.liberoActiveSlot = null;
-    }
-
-    function toggleManualLibero() {
-      const backSlots = [1, 6, 5];
-      const slot = backSlots.includes(state.selectedSlot) ? state.selectedSlot : 1;
-      state.liberoOverride = true;
-      state.liberoActiveSlot = state.liberoActiveSlot === slot ? null : slot;
-      updateLiberoBadge();
-      saveLocal();
-      renderAll();
-    }
-
-    function switchLiberoL1L2() {
-      state.liberoOverride = true;
-      state.liberoId = state.liberoId === 'p_l1' ? 'p_l2' : 'p_l1';
-      if (!state.liberoActiveSlot) state.liberoActiveSlot = 1;
-      updateLiberoBadge();
-      saveLocal();
-      renderAll();
-    }
-
-    function updateLiberoBadge() {
-      const lTag = state.liberoId === 'p_l1' ? 'L1' : 'L2';
-      const modeTag = state.liberoOverride ? '手動' : '自動';
-      document.getElementById('liberoStatus').textContent =
-        state.liberoActiveSlot ? `${lTag} (${modeTag}): 格${state.liberoActiveSlot}` : `${lTag} (${modeTag}): 待機`;
-    }
-
-    function getSlotPlayer(slot) {
-      const team = getActiveTeam();
-      if (state.liberoActiveSlot === slot) {
-        return team.roster.find(p => p.id === state.liberoId) || team.roster[6];
-      }
-      return team.roster[state.lineup[slot - 1]];
-    }
-
-    function getLegalBounds(slot) {
-      const pos = state.positions;
-      const minX = 0.06, maxX = 0.94, minY = 0.08, maxY = 0.95;
-      const eps = 0.035;
-      const frontRow = [4, 3, 2];
-      const backRow = [5, 6, 1];
-      let loX = minX, hiX = maxX, loY = minY, hiY = maxY;
-
-      const isFront = frontRow.includes(slot);
-      const row = isFront ? frontRow : backRow;
-      const idx = row.indexOf(slot);
-      let neighborSlot = null;
-
-      if (idx > 0 && pos[row[idx - 1]]) {
-        const cand = pos[row[idx - 1]].x + eps;
-        if (cand > loX) { loX = cand; neighborSlot = row[idx - 1]; }
-      }
-      if (idx < row.length - 1 && pos[row[idx + 1]]) {
-        const cand = pos[row[idx + 1]].x - eps;
-        if (cand < hiX) { hiX = cand; neighborSlot = row[idx + 1]; }
-      }
-
-      const pairMap = { 4: 5, 5: 4, 3: 6, 6: 3, 2: 1, 1: 2 };
-      const mate = pairMap[slot];
-      if (pos[mate]) {
-        if (isFront) {
-          const cand = pos[mate].y - eps;
-          if (cand < hiY) { hiY = cand; neighborSlot = mate; }
-        } else {
-          const cand = pos[mate].y + eps;
-          if (cand > loY) { loY = cand; neighborSlot = mate; }
-        }
-      }
-      return { loX, hiX, loY, hiY, neighborSlot };
-    }
-
-    function clampToLegal(slot, candidate) {
-      const clamped = {
-        x: Math.max(0.05, Math.min(0.95, candidate.x)),
-        y: Math.max(0.06, Math.min(0.96, candidate.y))
-      };
-      if (!state.rotationMode) {
-        state.faultPair = null;
-        return { pos: clamped, fault: false };
-      }
-      const b = getLegalBounds(slot);
-      const fault = clamped.x < b.loX || clamped.x > b.hiX || clamped.y < b.loY || clamped.y > b.hiY;
-      state.faultPair = fault && b.neighborSlot ? [slot, b.neighborSlot] : null;
-      return {
-        pos: {
-          x: Math.max(b.loX, Math.min(b.hiX, clamped.x)),
-          y: Math.max(b.loY, Math.min(b.hiY, clamped.y))
-        },
-        fault
-      };
-    }
-
-    function findSetterSlot() {
-      for (let s = 1; s <= 6; s++) {
-        if (getSlotPlayer(s)?.role === 'S') return s;
-      }
-      return 2;
-    }
-
-    function applyReceivePreset() {
-      const preset = document.getElementById('presetSelect').value;
-      const sSlot = findSetterSlot();
-      state.sStartPos = { ...state.positions[sSlot] };
-      const baseMap = PHASE_OFFSETS[state.phase] || PHASE_OFFSETS.receive;
-
-      const targets = {};
-      for (let s = 1; s <= 6; s++) {
-        const p = getSlotPlayer(s);
-        const isFront = [2, 3, 4].includes(s);
-        const rotShift = ((state.rotation + s) % 3 - 1) * 0.04;
-
-        if (p?.role === 'S') {
-          targets[s] = state.phase === 'receive' ? { x: 0.66, y: 0.16 } : { x: 0.74, y: 0.22 };
-        } else if (preset === 'oh_l_s_short') {
-          targets[s] = (p?.role === 'L' || p?.role === 'OH')
-            ? { x: Math.max(0.12, Math.min(0.88, (isFront ? 0.24 : 0.50) + rotShift)), y: isFront ? 0.34 : 0.72 }
-            : { x: s === 1 ? 0.84 : 0.45, y: isFront ? 0.22 : 0.84 };
-        } else if (preset === 'op_rec_s_short') {
-          targets[s] = (p?.role === 'OP' || p?.role === 'OH')
-            ? { x: Math.max(0.12, Math.min(0.88, (isFront ? 0.28 : 0.52) + rotShift)), y: isFront ? 0.35 : 0.70 }
-            : { x: isFront ? 0.55 : 0.82, y: isFront ? 0.25 : 0.80 };
-        } else if (preset === 'oh_follow_s') {
-          targets[s] = p?.role === 'OH'
-            ? { x: 0.56, y: 0.28 }
-            : { x: SLOT_COORDS[s].x, y: isFront ? 0.32 : 0.76 };
-        } else if (preset === 'mb_follow_s') {
-          targets[s] = p?.role === 'MB'
-            ? { x: 0.58, y: 0.28 }
-            : { x: SLOT_COORDS[s].x, y: isFront ? 0.32 : 0.76 };
-        } else {
-          targets[s] = { ...(baseMap[p?.role] || SLOT_COORDS[s]) };
-        }
-      }
-
-      animateToPositions(targets);
-      showToast(`已套用 R${state.rotation + 1} ${state.phase === 'receive' ? '接發球' : '發球'}企位`, true);
-    }
-
-    function animateTransition(type) {
-      const targets = {};
-      for (let s = 1; s <= 6; s++) {
-        const p = getSlotPlayer(s);
-        if (p?.role === 'S') targets[s] = { x: 0.68, y: 0.14 };
-        else if (p?.role === 'OH') targets[s] = { x: s <= 3 ? 0.18 : 0.22, y: type === 'base' ? 0.24 : 0.74 };
-        else if (p?.role === 'OP') targets[s] = { x: 0.84, y: type === 'base' ? 0.24 : 0.72 };
-        else if (p?.role === 'MB') targets[s] = { x: 0.50, y: type === 'base' ? 0.20 : 0.84 };
-        else targets[s] = { x: 0.50, y: 0.78 };
-      }
-      animateToPositions(targets);
-    }
-
-    function animateToPositions(targets) {
-      if (animFrame) cancelAnimationFrame(animFrame);
-      const start = performance.now();
-      const duration = 380;
-      const from = JSON.parse(JSON.stringify(state.positions));
-
-      const step = (now) => {
-        const t = Math.min(1, (now - start) / duration);
-        const ease = 1 - Math.pow(1 - t, 3);
-        for (let s = 1; s <= 6; s++) {
-          if (!targets[s]) continue;
-          state.positions[s] = {
-            x: from[s].x + (targets[s].x - from[s].x) * ease,
-            y: from[s].y + (targets[s].y - from[s].y) * ease
-          };
-        }
-        renderAll();
-        if (t < 1) animFrame = requestAnimationFrame(step);
-        else saveLocal();
-      };
-      animFrame = requestAnimationFrame(step);
-    }
-
-    function resizeCanvases() {
-      const dpr = window.devicePixelRatio || 1;
-      const w = stage.clientWidth;
-      const h = stage.clientHeight;
-      for (const c of [courtCanvas, overlayCanvas, drawCanvas]) {
-        c.width = Math.round(w * dpr);
-        c.height = Math.round(h * dpr);
-        const ctx = c.getContext('2d');
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      }
-      renderAll();
-    }
-
-    function drawCourt() {
-      const ctx = courtCanvas.getContext('2d');
-      const w = stage.clientWidth;
-      const h = stage.clientHeight;
-      const r = getCourtRect();
-
-      ctx.clearRect(0, 0, w, h);
-      ctx.fillStyle = '#cbd8e6';
-      ctx.fillRect(0, 0, w, h);
-
-      const woodGrad = ctx.createLinearGradient(r.x, r.y, r.x, r.y + r.h);
-      woodGrad.addColorStop(0, '#f5e6d8');
-      woodGrad.addColorStop(1, '#ebd5c3');
-      ctx.fillStyle = woodGrad;
-      ctx.fillRect(r.x, r.y, r.w, r.h);
-
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 3;
-      ctx.strokeRect(r.x, r.y, r.w, r.h);
-
-      ctx.lineWidth = 2;
-      if (state.viewMode === 'half') {
-        const atkY = r.netY + r.h * (3 / 9);
-        ctx.beginPath(); ctx.moveTo(r.x, atkY); ctx.lineTo(r.x + r.w, atkY); ctx.stroke();
-      } else {
-        const halfH = r.h * 0.5;
-        const atkTop = r.netY - halfH * (3 / 9);
-        const atkBot = r.netY + halfH * (3 / 9);
-        ctx.beginPath();
-        ctx.moveTo(r.x, atkTop); ctx.lineTo(r.x + r.w, atkTop);
-        ctx.moveTo(r.x, atkBot); ctx.lineTo(r.x + r.w, atkBot);
-        ctx.stroke();
-      }
-
-      ctx.strokeStyle = '#334155';
-      ctx.lineWidth = 5;
-      ctx.beginPath();
-      ctx.moveTo(r.x - 16, r.netY);
-      ctx.lineTo(r.x + r.w + 16, r.netY);
-      ctx.stroke();
-
-      if (state.zoneNumbers) {
-        ctx.fillStyle = 'rgba(30, 41, 59, 0.28)';
-        ctx.font = '700 18px sans-serif';
-        ctx.textAlign = 'center';
-        for (let s = 1; s <= 6; s++) {
-          const p = normToStage(SLOT_COORDS[s].x, SLOT_COORDS[s].y);
-          ctx.fillText(String(s), p.x, p.y + 6);
-        }
+      if (team) {
+        activeTeamId = team.id;
+        players = team.players;
       }
     }
 
-    function drawOverlay() {
-      const ctx = overlayCanvas.getContext('2d');
-      ctx.clearRect(0, 0, stage.clientWidth, stage.clientHeight);
+    function renderTeamSelect() {
+      const sel = document.getElementById('teamSelect');
+      if (!sel) return;
+      sel.innerHTML = teams.map(t =>
+        `<option value="${t.id}" ${t.id === activeTeamId ? 'selected' : ''}>${t.name}</option>`
+      ).join('');
+    }
 
-      if (state.rotationMode && state.zoneHint && draggingSlot) {
-        const b = getLegalBounds(draggingSlot);
-        const tl = normToStage(b.loX, b.loY);
-        const br = normToStage(b.hiX, b.hiY);
-        ctx.fillStyle = 'rgba(52, 211, 153, 0.18)';
-        ctx.strokeStyle = 'rgba(16, 185, 129, 0.85)';
-        ctx.lineWidth = 2;
-        ctx.fillRect(tl.x, tl.y, br.x - tl.x, br.y - tl.y);
-        ctx.strokeRect(tl.x, tl.y, br.x - tl.x, br.y - tl.y);
+    const ROLE_COLORS = {
+      S:  { bg: '#fde047', text: '#18181b', border: '#a16207', tw: 'bg-amber-300 text-zinc-950 border-amber-700/60' },
+      OH: { bg: '#38bdf8', text: '#082f49', border: '#0369a1', tw: 'bg-sky-400 text-sky-950 border-sky-700/60' },
+      MB: { bg: '#34d399', text: '#064e3b', border: '#047857', tw: 'bg-emerald-400 text-emerald-950 border-emerald-700/60' },
+      OP: { bg: '#a78bfa', text: '#2e1065', border: '#6d28d9', tw: 'bg-violet-400 text-violet-950 border-violet-700/60' },
+      L:  { bg: '#fb7185', text: '#4c0519', border: '#be123c', tw: 'bg-rose-400 text-rose-950 border-rose-700/60' },
+    };
+
+    const BASE_POSITIONS = {
+      1: { x: 80, y: 74 },
+      2: { x: 80, y: 24 },
+      3: { x: 50, y: 24 },
+      4: { x: 20, y: 24 },
+      5: { x: 20, y: 74 },
+      6: { x: 50, y: 74 },
+    };
+
+    let slotCoords = JSON.parse(JSON.stringify(BASE_POSITIONS));
+    let drawings = [];
+
+    const BASE_LINEUP = {
+      OH_FOLLOW_S: ['S', 'OH1', 'MB1', 'OP', 'OH2', 'MB2'],
+      MB_FOLLOW_S: ['S', 'MB1', 'OH1', 'OP', 'MB2', 'OH2'],
+    };
+
+    function getSlotPlayers() {
+      const base = BASE_LINEUP[state.system];
+      const shift = state.rotation - 1;
+      const map = {};
+      for (let i = 0; i < 6; i++) {
+        map[i + 1] = base[(i + shift) % 6];
       }
-
-      if (state.faultPair && state.positions[state.faultPair[0]] && state.positions[state.faultPair[1]]) {
-        const a = normToStage(state.positions[state.faultPair[0]].x, state.positions[state.faultPair[0]].y);
-        const b = normToStage(state.positions[state.faultPair[1]].x, state.positions[state.faultPair[1]].y);
-        ctx.save();
-        ctx.setLineDash([6, 4]);
-        ctx.strokeStyle = '#ef4444';
-        ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
-        ctx.restore();
+      if (state.autoLibero && state.activeLibero !== 'NONE') {
+        [1, 5, 6].forEach(slot => {
+          const pid = map[slot];
+          if (pid === 'MB1' || pid === 'MB2') {
+            map[slot] = state.activeLibero;
+          }
+        });
       }
-
-      const sSlot = findSetterSlot();
-      if (state.sStartPos && state.positions[sSlot]) {
-        const a = normToStage(state.sStartPos.x, state.sStartPos.y);
-        const b = normToStage(state.positions[sSlot].x, state.positions[sSlot].y);
-        ctx.save();
-        ctx.setLineDash([7, 5]);
-        ctx.strokeStyle = '#2563eb';
-        ctx.lineWidth = 2.5;
-        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
-        ctx.restore();
-      }
-
-      for (let slot = 1; slot <= 6; slot++) {
-        const p = getSlotPlayer(slot);
-        const pos = normToStage(state.positions[slot].x, state.positions[slot].y);
-        const isSel = state.selectedSlot === slot;
-        const radius = draggingSlot === slot ? 28 : 24;
-
-        ctx.beginPath();
-        ctx.arc(pos.x, pos.y, radius, 0, Math.PI * 2);
-        ctx.fillStyle = p.role === 'S' ? '#1d4ed8' : p.role === 'L' ? '#0f766e' : '#111827';
-        ctx.fill();
-        ctx.lineWidth = isSel ? 3.5 : 2;
-        ctx.strokeStyle = isSel ? '#facc15' : '#ffffff';
-        ctx.stroke();
-
-        ctx.fillStyle = '#ffffff';
-        ctx.font = '700 12px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(p.role, pos.x, pos.y - 5);
-        ctx.font = '600 9.5px sans-serif';
-        ctx.fillText(`#${p.num} ${p.name}`, pos.x, pos.y + 8);
-      }
+      return map;
     }
 
-    function drawStrokes() {
-      const ctx = drawCanvas.getContext('2d');
-      ctx.clearRect(0, 0, stage.clientWidth, stage.clientHeight);
-      const all = currentStroke ? [...state.strokes, currentStroke] : state.strokes;
-      for (const st of all) {
-        if (!st.pts || st.pts.length < 2) continue;
-        const pts = st.pts.map(pt => normToStage(pt.x, pt.y));
-        ctx.save();
-        ctx.strokeStyle = '#ef4444';
-        ctx.lineWidth = 3;
-        if (st.tool === 'dash') ctx.setLineDash([8, 6]);
-        ctx.beginPath();
-        ctx.moveTo(pts[0].x, pts[0].y);
-        for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
-        ctx.stroke();
-        if (st.tool === 'arrow') {
-          const last = pts[pts.length - 1];
-          const prev = pts[pts.length - 2];
-          const ang = Math.atan2(last.y - prev.y, last.x - prev.x);
-          ctx.setLineDash([]);
-          ctx.beginPath();
-          ctx.moveTo(last.x, last.y);
-          ctx.lineTo(last.x - 12 * Math.cos(ang - 0.5), last.y - 12 * Math.sin(ang - 0.5));
-          ctx.moveTo(last.x, last.y);
-          ctx.lineTo(last.x - 12 * Math.cos(ang + 0.5), last.y - 12 * Math.sin(ang + 0.5));
-          ctx.stroke();
-        }
-        ctx.restore();
-      }
+    const courtBlueArea = document.getElementById('courtBlueArea');
+    const courtPlayArea = document.getElementById('courtPlayArea');
+    const legalZoneGroup = document.getElementById('legalZoneGroup');
+    const courtLinesGroup = document.getElementById('courtLinesGroup');
+    const zoneNumbersGroup = document.getElementById('zoneNumbersGroup');
+    const constraintLinesGroup = document.getElementById('constraintLinesGroup');
+    const presetArrowsGroup = document.getElementById('presetArrowsGroup');
+    const violationLinesGroup = document.getElementById('violationLinesGroup');
+    const playersLayer = document.getElementById('playersLayer');
+    const drawOverlay = document.getElementById('drawOverlay');
+    const violationToast = document.getElementById('violationToast');
+    const toastInner = document.getElementById('toastInner');
+    const violationText = document.getElementById('violationText');
+    const statusSubtitle = document.getElementById('statusSubtitle');
+    const posSummaryGrid = document.getElementById('posSummaryGrid');
+
+    function toDisplayY(halfY) {
+      return state.view === 'full' ? 50 + halfY * 0.5 : halfY;
+    }
+    function fromDisplayY(displayY) {
+      return state.view === 'full' ? (displayY - 50) / 0.5 : displayY;
     }
 
-    function renderAll() {
-      drawCourt();
-      drawOverlay();
-      drawStrokes();
-      syncSidebarUI();
-    }
-
-    function hitTestSlot(px, py) {
-      for (let s = 6; s >= 1; s--) {
-        const pos = normToStage(state.positions[s].x, state.positions[s].y);
-        if (Math.hypot(px - pos.x, py - pos.y) <= 28) return s;
-      }
-      return null;
-    }
-
-    drawCanvas.addEventListener('pointerdown', (e) => {
-      const rect = stage.getBoundingClientRect();
-      const px = e.clientX - rect.left;
-      const py = e.clientY - rect.top;
-      drawCanvas.setPointerCapture(e.pointerId);
-
-      if (state.tool === 'move') {
-        const slot = hitTestSlot(px, py);
-        if (slot) {
-          state.selectedSlot = slot;
-          draggingSlot = slot;
-          const pos = normToStage(state.positions[slot].x, state.positions[slot].y);
-          dragOffset = { x: px - pos.x, y: py - pos.y };
-          renderAll();
-        }
-      } else {
-        const n = stageToNorm(px, py);
-        currentStroke = { tool: state.tool, pts: [n] };
-      }
-    });
-
-    drawCanvas.addEventListener('pointermove', (e) => {
-      const rect = stage.getBoundingClientRect();
-      const px = e.clientX - rect.left;
-      const py = e.clientY - rect.top;
-      if (draggingSlot) {
-        const n = stageToNorm(px - dragOffset.x, py - dragOffset.y);
-        const res = clampToLegal(draggingSlot, n);
-        state.positions[draggingSlot] = res.pos;
-        if (res.fault) showToast('輪轉規則：不可越過相鄰球員', false);
-        renderAll();
-      } else if (currentStroke) {
-        const n = stageToNorm(px, py);
-        if (state.tool === 'pen' || state.tool === 'dash') currentStroke.pts.push(n);
-        else currentStroke.pts = [currentStroke.pts[0], n];
-        drawStrokes();
-      }
-    });
-
-    function finishPointer() {
-      if (draggingSlot) {
-        draggingSlot = null;
-        state.faultPair = null;
-        saveLocal();
-        renderAll();
-      }
-      if (currentStroke) {
-        if (currentStroke.pts.length >= 2) state.strokes.push(currentStroke);
-        currentStroke = null;
-        saveLocal();
-        drawStrokes();
-      }
-    }
-    drawCanvas.addEventListener('pointerup', finishPointer);
-    drawCanvas.addEventListener('pointercancel', finishPointer);
-
-    function setViewMode(mode) {
-      state.viewMode = mode;
-      document.getElementById('viewHalfBtn').classList.toggle('active', mode === 'half');
-      document.getElementById('viewFullBtn').classList.toggle('active', mode === 'full');
-      renderAll();
-    }
-    function toggleRotationMode() {
-      state.rotationMode = !state.rotationMode;
-      document.getElementById('rotModeBtn').classList.toggle('active', state.rotationMode);
-      document.getElementById('rotModeBtn').textContent = `輪轉防越位: ${state.rotationMode ? '開' : '關'}`;
-      state.faultPair = null;
-      renderAll();
-    }
-    function toggleZoneHint() {
-      state.zoneHint = !state.zoneHint;
-      document.getElementById('zoneHintBtn').classList.toggle('active', state.zoneHint);
-      renderAll();
-    }
-    function toggleZoneNumbers() {
-      state.zoneNumbers = !state.zoneNumbers;
-      document.getElementById('zoneNumBtn').classList.toggle('active', state.zoneNumbers);
-      renderAll();
-    }
-    function setPhase(phase) {
-      state.phase = phase;
-      document.getElementById('phaseRecBtn').classList.toggle('active', phase === 'receive');
-      document.getElementById('phaseSrvBtn').classList.toggle('active', phase === 'serve');
-      renderAll();
-    }
-    function setDrawTool(tool) {
-      state.tool = tool;
-      for (const t of ['move', 'pen', 'arrow', 'dash']) {
-        document.getElementById(`tool${t[0].toUpperCase() + t.slice(1)}Btn`).classList.toggle('active', tool === t);
-      }
-    }
-    function rotateTeam(delta) {
-      state.rotation = (state.rotation + delta + 6) % 6;
-      state.sStartPos = null;
-      state.faultPair = null;
-      state.liberoOverride = false;
-      resetPositionsToRotation();
-      saveLocal();
-      renderAll();
-    }
-    function undoStroke() { state.strokes.pop(); saveLocal(); drawStrokes(); }
-    function clearStrokes() { state.strokes = []; saveLocal(); drawStrokes(); }
-
-    function syncSidebarUI() {
-      document.getElementById('rotLabel').textContent = `輪轉 R${state.rotation + 1}`;
-      document.getElementById('phaseLabel').textContent = state.phase === 'receive' ? '接發球' : '發球佈防';
-      document.getElementById('modeBadge').textContent = `${state.viewMode === 'half' ? '半場' : '全場'} · ${state.phase === 'receive' ? '接發球' : '發球佈防'}`;
-      document.getElementById('switchLiberoBtn').textContent = `切 ${state.liberoId === 'p_l1' ? 'L2' : 'L1'}`;
-      updateLiberoBadge();
-
-      const teamSel = document.getElementById('teamSelect');
-      teamSel.innerHTML = state.teams.map(t => `<option value="${t.id}" ${t.id === state.activeTeamId ? 'selected' : ''}>${t.name}</option>`).join('');
-
-      const team = getActiveTeam();
-      document.getElementById('teamUpdatedAt').textContent = `更新時間：${team.updatedAt || '本機預設'}`;
-
-      const list = document.getElementById('playerList');
-      list.innerHTML = '';
-      for (let s = 1; s <= 6; s++) {
-        const p = getSlotPlayer(s);
-        const row = document.createElement('div');
-        row.className = 'player-row';
-        row.innerHTML = `<span><span class="pos-pill">${p.role}</span> 格${s} · #${p.num} ${p.name}</span><button class="btn" onclick="selectSlot(${s})">選取</button>`;
-        list.appendChild(row);
-      }
-
-      const selPlayer = getSlotPlayer(state.selectedSlot);
-      document.getElementById('selectedSlotBadge').textContent = `格 ${state.selectedSlot}`;
-      document.getElementById('editName').value = selPlayer.name;
-      document.getElementById('editRole').value = selPlayer.role;
-      document.getElementById('editNum').value = selPlayer.num;
-    }
-
-    function selectSlot(s) { state.selectedSlot = s; renderAll(); }
-    function updateSelectedPlayer() {
-      const team = getActiveTeam();
-      const name = document.getElementById('editName').value;
-      const role = document.getElementById('editRole').value;
-      const num = document.getElementById('editNum').value;
-      if (state.liberoActiveSlot === state.selectedSlot) {
-        const l = team.roster.find(p => p.id === state.liberoId);
-        if (l) Object.assign(l, { name, role, num });
-      } else {
-        const p = team.roster[state.lineup[state.selectedSlot - 1]];
-        if (p) Object.assign(p, { name, role, num });
-      }
-      team.updatedAt = new Date().toLocaleString('zh-HK');
-      saveLocal();
-      renderAll();
-    }
-
-    function switchTeam(id) { state.activeTeamId = id; saveLocal(); renderAll(); }
-    function addTeam() {
-      const name = prompt('輸入新球隊名稱：', `球隊 ${state.teams.length + 1}`);
-      if (!name) return;
-      const id = `team_${Date.now()}`;
-      const base = createDefaultTeams()[0].roster.map(p => ({ ...p, name: `${name} ${p.role}` }));
-      state.teams.push({ id, name, updatedAt: new Date().toLocaleString('zh-HK'), roster: base });
-      state.activeTeamId = id;
-      saveLocal();
-      renderAll();
-    }
-    function renameTeam() {
-      const team = getActiveTeam();
-      const name = prompt('重新命名球隊：', team.name);
-      if (!name) return;
-      team.name = name;
-      team.updatedAt = new Date().toLocaleString('zh-HK');
-      saveLocal();
-      renderAll();
-    }
-    function resetDefaultTeams() {
-      if (!confirm('確定要重設預設 3 隊名單？')) return;
-      state.teams = createDefaultTeams();
-      state.activeTeamId = state.teams[0].id;
-      saveLocal();
-      renderAll();
-      showToast('已重設預設球隊名單', true);
-    }
-    function deleteTeam() {
-      if (state.teams.length <= 1) return showToast('至少保留一隊');
-      state.teams = state.teams.filter(t => t.id !== state.activeTeamId);
-      state.activeTeamId = state.teams[0].id;
-      saveLocal();
-      renderAll();
-    }
-
-    function openBatchModal() {
-      const team = getActiveTeam();
-      const box = document.getElementById('batchRows');
-      box.innerHTML = team.roster.map((p, idx) => `
-        <div class="batch-grid">
-          <span class="badge">${idx < 6 ? `主力 ${idx + 1}` : p.id.toUpperCase()}</span>
-          <input data-idx="${idx}" data-k="name" value="${p.name}" />
-          <select data-idx="${idx}" data-k="role">
-            ${['S', 'OH', 'MB', 'OP', 'L'].map(r => `<option value="${r}" ${p.role === r ? 'selected' : ''}>${r}</option>`).join('')}
-          </select>
-          <input data-idx="${idx}" data-k="num" value="${p.num}" />
-        </div>
-      `).join('');
-      document.getElementById('batchModal').classList.add('open');
-    }
-    function closeBatchModal() { document.getElementById('batchModal').classList.remove('open'); }
-    function saveBatchRoster() {
-      const team = getActiveTeam();
-      document.querySelectorAll('#batchRows [data-idx]').forEach(el => {
-        const idx = Number(el.dataset.idx);
-        team.roster[idx][el.dataset.k] = el.value;
-      });
-      team.updatedAt = new Date().toLocaleString('zh-HK');
-      closeBatchModal();
-      saveLocal();
-      renderAll();
-    }
-
-    // 摺疊區（預設隱藏）
-    function setStorageDrawerOpen(open, persist = true) {
-      const btn = document.getElementById('vtStorageToggle');
-      const body = document.getElementById('vtStorageBody');
-      const caret = document.getElementById('vtStorageCaret');
-      btn.setAttribute('aria-expanded', String(open));
-      body.hidden = !open;
-      caret.textContent = open ? '▾' : '▸';
-      if (persist) localStorage.setItem(DRAWER_KEY, open ? '1' : '0');
-    }
-    function toggleStorageDrawer() {
-      const isOpen = document.getElementById('vtStorageToggle').getAttribute('aria-expanded') === 'true';
-      setStorageDrawerOpen(!isOpen, true);
-    }
-
-    function saveLocal() {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({
-        teams: state.teams,
-        activeTeamId: state.activeTeamId,
-        rotation: state.rotation,
-        liberoOverride: state.liberoOverride,
-        liberoActiveSlot: state.liberoActiveSlot,
-        liberoId: state.liberoId,
-        positions: state.positions,
-        strokes: state.strokes
-      }));
-      document.getElementById('vtStorageStatus').textContent =
-        `已自動儲存於本機 (${new Date().toLocaleTimeString('en-GB', { hour12: false })})`;
-    }
-    function loadLocal() {
+    function saveToStorage(triggerCloud = false) {
       try {
-        const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
-        if (raw && Array.isArray(raw.teams) && raw.teams.length) {
-          state.teams = raw.teams;
-          state.activeTeamId = raw.activeTeamId || raw.teams[0].id;
-          state.rotation = raw.rotation || 0;
-          state.liberoOverride = Boolean(raw.liberoOverride);
-          state.liberoActiveSlot = raw.liberoActiveSlot ?? null;
-          state.liberoId = raw.liberoId || 'p_l1';
-          state.positions = raw.positions || {};
-          state.strokes = raw.strokes || [];
+        const data = { state, teams, activeTeamId, players, slotCoords, drawings };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+        if (triggerCloud) scheduleCloudPush();
+      } catch (e) {}
+    }
+
+    function loadFromStorage() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) {
+          syncActiveTeamPlayers();
+          return;
         }
-      } catch (_) {}
-      if (!state.positions[1]) resetPositionsToRotation();
+        const data = JSON.parse(raw);
+        if (data.state) Object.assign(state, data.state);
+        if (Array.isArray(data.teams) && data.teams.length > 0) {
+          teams = data.teams;
+          activeTeamId = data.activeTeamId || teams[0].id;
+          syncActiveTeamPlayers();
+        } else if (data.players) {
+          teams = [{ id: 'team_default_a', name: '預設球隊 A', players: data.players }];
+          activeTeamId = teams[0].id;
+          syncActiveTeamPlayers();
+        }
+        if (data.slotCoords) slotCoords = data.slotCoords;
+        if (Array.isArray(data.drawings)) drawings = data.drawings;
+      } catch (e) {}
     }
-    function exportJson() {
-      const blob = new Blob([JSON.stringify({ teams: state.teams, activeTeamId: state.activeTeamId }, null, 2)], { type: 'application/json' });
+
+    let toastTimer = null;
+    function showToast(msg, type = 'error', slotA = null, slotB = null) {
+      violationText.textContent = msg;
+      if (type === 'info') {
+        toastInner.className = 'bg-zinc-900/95 backdrop-blur-md text-amber-300 px-4 py-2 rounded-full shadow-2xl border border-amber-300/40 flex items-center gap-2 text-xs sm:text-sm font-bold whitespace-nowrap';
+      } else {
+        toastInner.className = 'bg-red-600/95 backdrop-blur-md text-white px-4 py-2 rounded-full shadow-2xl border border-red-400/50 flex items-center gap-2 text-xs sm:text-sm font-bold whitespace-nowrap';
+      }
+      violationToast.classList.remove('opacity-0', '-translate-y-2');
+      violationToast.classList.add('opacity-100', 'translate-y-0');
+
+      if (slotA && slotB) {
+        const ca = slotCoords[slotA], cb = slotCoords[slotB];
+        violationLinesGroup.innerHTML = `<line x1="${ca.x}" y1="${toDisplayY(ca.y)}" x2="${cb.x}" y2="${toDisplayY(cb.y)}" stroke="#ef4444" stroke-width="1.6" stroke-dasharray="3 2" class="overlap-violation-line" />`;
+      }
+
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        violationToast.classList.add('opacity-0', '-translate-y-2');
+        violationToast.classList.remove('opacity-100', 'translate-y-0');
+        violationLinesGroup.innerHTML = '';
+      }, 1500);
+    }
+
+    function renderCourtLines() {
+      const isFull = state.view === 'full';
+      courtBlueArea.style.aspectRatio = isFull ? '1 / 1.85' : '1 / 1.05';
+
+      let linesHtml = `<rect x="0" y="0" width="100" height="100" fill="none" stroke="rgba(255,255,255,0.9)" stroke-width="${isFull ? 0.9 : 1.15}" />`;
+
+      if (isFull) {
+        linesHtml += `<line x1="-2" y1="50" x2="102" y2="50" stroke="#ffffff" stroke-width="1.35" />`;
+        linesHtml += `<line x1="-3" y1="50" x2="103" y2="50" stroke="#334155" stroke-width="0.6" stroke-dasharray="2 1.5" />`;
+        linesHtml += `<line x1="0" y1="33.3" x2="100" y2="33.3" stroke="rgba(255,255,255,0.88)" stroke-width="0.7" />`;
+        linesHtml += `<line x1="0" y1="66.7" x2="100" y2="66.7" stroke="rgba(255,255,255,0.88)" stroke-width="0.7" />`;
+      } else {
+        linesHtml += `<line x1="-2" y1="0" x2="102" y2="0" stroke="#ffffff" stroke-width="2.1" />`;
+        linesHtml += `<line x1="-3" y1="0" x2="103" y2="0" stroke="#334155" stroke-width="0.9" stroke-dasharray="2.5 1.5" />`;
+        linesHtml += `<line x1="0" y1="33.3" x2="100" y2="33.3" stroke="rgba(255,255,255,0.9)" stroke-width="0.9" />`;
+        linesHtml += `<text x="50" y="-2.2" text-anchor="middle" fill="#e2e8f0" font-size="3.1" font-weight="bold">球網 (NET)</text>`;
+      }
+      courtLinesGroup.innerHTML = linesHtml;
+
+      let zonesHtml = '';
+      if (state.showZones) {
+        const labels = [
+          { n: '4', x: 18, y: 20 }, { n: '3', x: 50, y: 20 }, { n: '2', x: 82, y: 20 },
+          { n: '5', x: 18, y: 74 }, { n: '6', x: 50, y: 74 }, { n: '1', x: 82, y: 74 },
+        ];
+        labels.forEach(z => {
+          zonesHtml += `<text x="${z.x}" y="${toDisplayY(z.y)}" text-anchor="middle" dominant-baseline="central" fill="#7c5a38" opacity="0.22" font-size="${isFull ? 9 : 14}" font-weight="900">${z.n}</text>`;
+        });
+      }
+      zoneNumbersGroup.innerHTML = zonesHtml;
+    }
+
+    const GAP = 3.2;
+    function getLegalBounds(slot) {
+      let minX = 5, maxX = 95, minY = 6, maxY = 94;
+      if (state.mode !== 'rotation') return { minX, maxX, minY, maxY };
+
+      if (slot === 4) { maxX = slotCoords[3].x - GAP; maxY = slotCoords[5].y - GAP; }
+      else if (slot === 3) { minX = slotCoords[4].x + GAP; maxX = slotCoords[2].x - GAP; maxY = slotCoords[6].y - GAP; }
+      else if (slot === 2) { minX = slotCoords[3].x + GAP; maxY = slotCoords[1].y - GAP; }
+      else if (slot === 5) { maxX = slotCoords[6].x - GAP; minY = slotCoords[4].y + GAP; }
+      else if (slot === 6) { minX = slotCoords[5].x + GAP; maxX = slotCoords[1].x - GAP; minY = slotCoords[3].y + GAP; }
+      else if (slot === 1) { minX = slotCoords[6].x + GAP; minY = slotCoords[2].y + GAP; }
+      return { minX, maxX, minY, maxY };
+    }
+
+    function showLegalZone(slot) {
+      if (state.mode !== 'rotation') { legalZoneGroup.innerHTML = ''; return; }
+      const b = getLegalBounds(slot);
+      const y1 = toDisplayY(b.minY);
+      const y2 = toDisplayY(b.maxY);
+      legalZoneGroup.innerHTML = `
+        <rect x="${b.minX}" y="${y1}" width="${Math.max(0, b.maxX - b.minX)}" height="${Math.max(0, y2 - y1)}" rx="1.5"
+              fill="rgba(16, 185, 129, 0.22)" stroke="rgba(5, 150, 105, 0.78)" stroke-width="0.6" stroke-dasharray="2 1.2" />
+      `;
+    }
+
+    function hideLegalZone() { legalZoneGroup.innerHTML = ''; }
+
+    function renderConstraintLines() {
+      if (!state.showConstraints || state.mode !== 'rotation') { constraintLinesGroup.innerHTML = ''; return; }
+      const pairs = [[4,3],[3,2],[5,6],[6,1],[4,5],[3,6],[2,1]];
+      constraintLinesGroup.innerHTML = pairs.map(([a, b]) => {
+        const ca = slotCoords[a], cb = slotCoords[b];
+        return `<line x1="${ca.x}" y1="${toDisplayY(ca.y)}" x2="${cb.x}" y2="${toDisplayY(cb.y)}" stroke="#64748b" stroke-width="0.55" stroke-dasharray="1.8 1.5" opacity="0.5" />`;
+      }).join('');
+    }
+
+    function renderPresetArrows() {
+      if (!state.showArrows) { presetArrowsGroup.innerHTML = ''; return; }
+      const slotMap = getSlotPlayers();
+      const setterSlot = Number(Object.keys(slotMap).find(k => slotMap[k] === 'S'));
+      if (!setterSlot) return;
+      const sPos = slotCoords[setterSlot];
+      const target = { x: 66, y: 12 };
+      presetArrowsGroup.innerHTML = `
+        <line x1="${sPos.x}" y1="${toDisplayY(sPos.y)}" x2="${target.x}" y2="${toDisplayY(target.y)}"
+              stroke="#b45309" stroke-width="0.9" stroke-dasharray="2.2 1.4" marker-end="url(#arrowSetter)" opacity="0.85" />
+        <circle cx="${target.x}" cy="${toDisplayY(target.y)}" r="2.2" fill="none" stroke="#b45309" stroke-width="0.5" opacity="0.65" />
+      `;
+    }
+
+    function renderDrawings() {
+      drawOverlay.innerHTML = drawings.map((d, idx) => {
+        if (!d.points || d.points.length === 0) return '';
+        if (d.type === 'pen') {
+          const pts = d.points.map(p => `${p.x},${p.y}`).join(' ');
+          return `<polyline fill="none" stroke="${d.color}" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round" points="${pts}" />`;
+        } else if (d.type === 'dashed') {
+          const p1 = d.points[0], p2 = d.points[d.points.length - 1];
+          return `<line x1="${p1.x}" y1="${p1.y}" x2="${p2.x}" y2="${p2.y}" stroke="${d.color}" stroke-width="1.15" stroke-dasharray="2.6 1.8" stroke-linecap="round" />`;
+        } else if (d.type === 'arrow') {
+          const p1 = d.points[0], p2 = d.points[d.points.length - 1];
+          const mid = `draw-arrow-${idx}`;
+          return `
+            <defs><marker id="${mid}" markerWidth="6.5" markerHeight="6.5" refX="5" refY="3.25" orient="auto"><path d="M0,0 L6.5,3.25 L0,6.5 Z" fill="${d.color}"/></marker></defs>
+            <line x1="${p1.x}" y1="${p1.y}" x2="${p2.x}" y2="${p2.y}" stroke="${d.color}" stroke-width="1.15" marker-end="url(#${mid})" stroke-linecap="round" />
+          `;
+        }
+        return '';
+      }).join('');
+    }
+
+    function renderPlayers() {
+      const slotMap = getSlotPlayers();
+      playersLayer.innerHTML = '';
+
+      for (let slot = 1; slot <= 6; slot++) {
+        const pid = slotMap[slot];
+        const p = players[pid];
+        const c = slotCoords[slot];
+        const roleStyle = ROLE_COLORS[p.role] || ROLE_COLORS.OH;
+
+        const el = document.createElement('div');
+        el.className = `player-token w-11 h-11 sm:w-12 sm:h-12 rounded-full border-2 shadow-lg flex flex-col items-center justify-center leading-none ${roleStyle.tw}`;
+        el.dataset.slot = slot;
+        el.dataset.playerId = pid;
+        el.style.left = `${c.x}%`;
+        el.style.top = `${toDisplayY(c.y)}%`;
+
+        el.innerHTML = `
+          <span class="text-[10px] sm:text-[11px] font-black tracking-tight">${p.label}</span>
+          <span class="text-[9px] font-bold opacity-85 mt-0.5">#${p.number}</span>
+          <span class="absolute -bottom-4 bg-zinc-950/90 text-white text-[9px] px-1.5 py-0.5 rounded font-semibold whitespace-nowrap border border-white/15 shadow">${p.name}</span>
+          <span class="absolute -top-2 -right-2 w-4 h-4 rounded-full bg-black border border-white/40 text-[8px] font-bold text-white flex items-center justify-center">P${slot}</span>
+        `;
+
+        attachDragEvents(el, slot);
+        playersLayer.appendChild(el);
+      }
+
+      renderConstraintLines();
+      renderPresetArrows();
+      updateUIControls();
+    }
+
+    function updateUIControls() {
+      const sysText = state.system === 'OH_FOLLOW_S' ? 'OH 跟 S' : 'MB 跟 S';
+      const phaseText = state.phase === 'RECEIVE' ? '接發球' : '發球佈防';
+      const modeText = state.mode === 'rotation' ? '輪轉模式' : '自由模式';
+      statusSubtitle.textContent = `${modeText} · R${state.rotation} · ${phaseText} · ${sysText}`;
+
+      const mobBadge = document.getElementById('mobileRotBadge');
+      if (mobBadge) mobBadge.textContent = `R${state.rotation}`;
+
+      document.getElementById('modeFreeBtn').className = state.mode === 'free'
+        ? 'py-2 rounded-lg text-xs font-bold transition bg-white text-black shadow min-h-[40px]'
+        : 'py-2 rounded-lg text-xs font-bold transition text-zinc-400 hover:text-white min-h-[40px]';
+      document.getElementById('modeRotationBtn').className = state.mode === 'rotation'
+        ? 'py-2 rounded-lg text-xs font-bold transition bg-white text-black shadow min-h-[40px]'
+        : 'py-2 rounded-lg text-xs font-bold transition text-zinc-400 hover:text-white min-h-[40px]';
+
+      document.getElementById('viewHalfBtn').className = state.view === 'half'
+        ? 'py-2 rounded-lg text-xs font-bold transition bg-amber-300 text-zinc-950 shadow min-h-[40px]'
+        : 'py-2 rounded-lg text-xs font-bold transition text-zinc-400 hover:text-white min-h-[40px]';
+      document.getElementById('viewFullBtn').className = state.view === 'full'
+        ? 'py-2 rounded-lg text-xs font-bold transition bg-amber-300 text-zinc-950 shadow min-h-[40px]'
+        : 'py-2 rounded-lg text-xs font-bold transition text-zinc-400 hover:text-white min-h-[40px]';
+
+      document.querySelectorAll('.rot-btn').forEach(btn => {
+        const active = Number(btn.dataset.r) === state.rotation;
+        btn.className = active
+          ? 'rot-btn py-2.5 rounded-lg text-xs font-extrabold transition bg-white text-black shadow'
+          : 'rot-btn py-2.5 rounded-lg text-xs font-extrabold transition bg-white/10 text-zinc-300 hover:bg-white/20';
+      });
+
+      document.getElementById('autoLiberoToggle').checked = state.autoLibero;
+      const libMap = { NONE: 'liberoNoneBtn', L1: 'liberoL1Btn', L2: 'liberoL2Btn' };
+      Object.entries(libMap).forEach(([k, id]) => {
+        const active = state.activeLibero === k;
+        document.getElementById(id).className = active
+          ? 'lib-btn py-2 rounded-lg text-[11px] font-bold transition bg-rose-500/30 border border-rose-400/60 text-rose-200'
+          : 'lib-btn py-2 rounded-lg text-[11px] font-bold transition bg-white/10 text-zinc-400 hover:text-white';
+      });
+
+      document.getElementById('phaseReceiveBtn').className = state.phase === 'RECEIVE'
+        ? 'py-2 rounded-lg text-xs font-bold transition bg-sky-500 text-zinc-950 shadow min-h-[38px]'
+        : 'py-2 rounded-lg text-xs font-bold transition text-zinc-400 hover:text-white min-h-[38px]';
+      document.getElementById('phaseServeBtn').className = state.phase === 'SERVE'
+        ? 'py-2 rounded-lg text-xs font-bold transition bg-sky-500 text-zinc-950 shadow min-h-[38px]'
+        : 'py-2 rounded-lg text-xs font-bold transition text-zinc-400 hover:text-white min-h-[38px]';
+
+      const slotMap = getSlotPlayers();
+      const order = [4, 3, 2, 5, 6, 1];
+      posSummaryGrid.innerHTML = order.map(slot => {
+        const p = players[slotMap[slot]];
+        const isFront = [4, 3, 2].includes(slot);
+        return `
+          <div class="p-1.5 rounded-lg bg-black/60 border ${isFront ? 'border-amber-300/30' : 'border-white/10'}">
+            <div class="text-[9px] text-zinc-500 font-bold">P${slot} ${isFront ? '前排' : '後排'}</div>
+            <div class="text-xs font-extrabold text-white">${p.label}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function applyRotationConstraints(slot, targetX, targetY) {
+      let x = Math.max(5, Math.min(95, targetX));
+      let y = Math.max(6, Math.min(94, targetY));
+      let violated = null;
+
+      if (state.mode !== 'rotation') return { x, y, violated: null };
+
+      if (slot === 4) {
+        if (x > slotCoords[3].x - GAP) { x = slotCoords[3].x - GAP; violated = { msg: '違規：P4 不能越過 P3 左側', other: 3 }; }
+        if (y > slotCoords[5].y - GAP) { y = slotCoords[5].y - GAP; violated = { msg: '違規：P4 不能退後越過 P5', other: 5 }; }
+      } else if (slot === 3) {
+        if (x < slotCoords[4].x + GAP) { x = slotCoords[4].x + GAP; violated = { msg: '違規：P3 不能越過 P4 左側', other: 4 }; }
+        if (x > slotCoords[2].x - GAP) { x = slotCoords[2].x - GAP; violated = { msg: '違規：P3 不能越過 P2 右側', other: 2 }; }
+        if (y > slotCoords[6].y - GAP) { y = slotCoords[6].y - GAP; violated = { msg: '違規：P3 不能退後越過 P6', other: 6 }; }
+      } else if (slot === 2) {
+        if (x < slotCoords[3].x + GAP) { x = slotCoords[3].x + GAP; violated = { msg: '違規：P2 不能越過 P3 左側', other: 3 }; }
+        if (y > slotCoords[1].y - GAP) { y = slotCoords[1].y - GAP; violated = { msg: '違規：P2 不能退後越過 P1', other: 1 }; }
+      } else if (slot === 5) {
+        if (x > slotCoords[6].x - GAP) { x = slotCoords[6].x - GAP; violated = { msg: '違規：P5 不能越過 P6 右側', other: 6 }; }
+        if (y < slotCoords[4].y + GAP) { y = slotCoords[4].y + GAP; violated = { msg: '違規：P5 不能超越 P4 靠近球網', other: 4 }; }
+      } else if (slot === 6) {
+        if (x < slotCoords[5].x + GAP) { x = slotCoords[5].x + GAP; violated = { msg: '違規：P6 不能越過 P5 左側', other: 5 }; }
+        if (x > slotCoords[1].x - GAP) { x = slotCoords[1].x - GAP; violated = { msg: '違規：P6 不能越過 P1 右側', other: 1 }; }
+        if (y < slotCoords[3].y + GAP) { y = slotCoords[3].y + GAP; violated = { msg: '違規：P6 不能超越 P3 靠近球網', other: 3 }; }
+      } else if (slot === 1) {
+        if (x < slotCoords[6].x + GAP) { x = slotCoords[6].x + GAP; violated = { msg: '違規：P1 不能越過 P6 左側', other: 6 }; }
+        if (y < slotCoords[2].y + GAP) { y = slotCoords[2].y + GAP; violated = { msg: '違規：P1 不能超越 P2 靠近球網', other: 2 }; }
+      }
+      return { x, y, violated };
+    }
+
+    function attachDragEvents(el, slot) {
+      let isDragging = false, startX = 0, startY = 0, hasMoved = false;
+
+      el.addEventListener('pointerdown', (e) => {
+        if (state.tool !== 'move') return;
+        e.preventDefault();
+        el.setPointerCapture(e.pointerId);
+        isDragging = true; hasMoved = false;
+        startX = e.clientX; startY = e.clientY;
+        el.classList.add('dragging');
+        showLegalZone(slot);
+      });
+
+      el.addEventListener('pointermove', (e) => {
+        if (!isDragging) return;
+        e.preventDefault();
+        if (Math.hypot(e.clientX - startX, e.clientY - startY) > 5) hasMoved = true;
+
+        const rect = courtPlayArea.getBoundingClientRect();
+        const rawX = ((e.clientX - rect.left) / rect.width) * 100;
+        const rawDisplayY = ((e.clientY - rect.top) / rect.height) * 100;
+        const rawHalfY = fromDisplayY(rawDisplayY);
+
+        const res = applyRotationConstraints(slot, rawX, rawHalfY);
+        slotCoords[slot] = { x: res.x, y: res.y };
+        el.style.left = `${res.x}%`;
+        el.style.top = `${toDisplayY(res.y)}%`;
+
+        if (res.violated) {
+          el.classList.add('violation-shake');
+          showToast(res.violated.msg, 'error', slot, res.violated.other);
+        } else {
+          el.classList.remove('violation-shake');
+        }
+        renderConstraintLines();
+        renderPresetArrows();
+      });
+
+      const endDrag = () => {
+        if (!isDragging) return;
+        isDragging = false;
+        el.classList.remove('dragging', 'violation-shake');
+        hideLegalZone();
+        saveToStorage(false);
+        if (!hasMoved) openEditModal(el.dataset.playerId);
+      };
+
+      el.addEventListener('pointerup', endDrag);
+      el.addEventListener('pointercancel', endDrag);
+    }
+
+    // 優化接發球企位邏輯 (嚴格遵守 FIVB 輪轉不越位原則)
+    function applyPreset() {
+      state.isTransitioned = false;
+      const isOP = state.formation === 'OP_RECEIVE';
+      const isMBFollow = state.system === 'MB_FOLLOW_S';
+      let p = JSON.parse(JSON.stringify(BASE_POSITIONS));
+
+      if (state.phase === 'SERVE') {
+        p[1] = { x: 80, y: 94 };
+        p[2] = { x: 76, y: 16 };
+        p[3] = { x: 50, y: 16 };
+        p[4] = { x: 24, y: 16 };
+        p[5] = { x: 22, y: 68 };
+        p[6] = { x: 50, y: 74 };
+      } else {
+        if (state.rotation === 1) {
+          // S 在 P1，推至 P2 右後方最短距離插上
+          p[2] = { x: 84, y: 14 }; p[1] = { x: 84, y: 24 };
+          p[3] = { x: 52, y: 16 }; p[4] = { x: 18, y: 38 };
+          p[5] = { x: 20, y: 74 }; p[6] = { x: 52, y: 78 };
+          if (isOP) { p[4] = { x: 18, y: 66 }; p[5] = { x: 20, y: 82 }; }
+          if (isMBFollow) { p[3] = { x: 46, y: 22 }; p[4] = { x: 18, y: 64 }; }
+        } else if (state.rotation === 2) {
+          // S 在 P6
+          p[3] = { x: 56, y: 14 }; p[6] = { x: 58, y: 26 };
+          p[2] = { x: 84, y: 16 }; p[4] = { x: 18, y: 18 };
+          p[5] = { x: 22, y: 72 }; p[1] = { x: 80, y: 74 };
+          if (isOP) { p[2] = { x: 82, y: 58 }; p[1] = { x: 82, y: 78 }; }
+        } else if (state.rotation === 3) {
+          // S 在 P5
+          p[4] = { x: 26, y: 16 }; p[5] = { x: 30, y: 28 };
+          p[3] = { x: 56, y: 18 }; p[2] = { x: 84, y: 16 };
+          p[6] = { x: 52, y: 76 }; p[1] = { x: 80, y: 74 };
+          if (isOP) { p[4] = { x: 18, y: 16 }; p[5] = { x: 24, y: 32 }; p[2] = { x: 82, y: 58 }; }
+        } else if (state.rotation === 4) {
+          // S 在 P4 (前排)
+          p[4] = { x: 14, y: 14 }; p[3] = { x: 44, y: 18 };
+          p[2] = { x: 82, y: 20 }; p[5] = { x: 22, y: 72 };
+          p[6] = { x: 52, y: 76 }; p[1] = { x: 80, y: 74 };
+          if (isOP) { p[5] = { x: 20, y: 70 }; p[6] = { x: 50, y: 76 }; p[1] = { x: 82, y: 66 }; }
+        } else if (state.rotation === 5) {
+          // S 在 P3 (前排)
+          p[3] = { x: 64, y: 12 }; p[4] = { x: 20, y: 22 };
+          p[2] = { x: 82, y: 22 }; p[5] = { x: 22, y: 72 };
+          p[6] = { x: 52, y: 76 }; p[1] = { x: 80, y: 74 };
+          if (isMBFollow) { p[3] = { x: 68, y: 12 }; p[2] = { x: 86, y: 18 }; }
+        } else if (state.rotation === 6) {
+          // S 在 P2 (前排)
+          p[2] = { x: 70, y: 12 }; p[3] = { x: 42, y: 18 };
+          p[4] = { x: 18, y: 24 }; p[5] = { x: 22, y: 72 };
+          p[6] = { x: 52, y: 76 }; p[1] = { x: 80, y: 74 };
+          if (isOP) { p[4] = { x: 18, y: 16 }; p[5] = { x: 22, y: 74 }; p[1] = { x: 82, y: 64 }; }
+        }
+      }
+
+      slotCoords = p;
+      renderPlayers();
+      saveToStorage(false);
+      showToast(state.phase === 'RECEIVE' ? '已套用無越位接發球企位' : '已套用發球佈防企位', 'info');
+    }
+
+    function toggleTransition() {
+      const slotMap = getSlotPlayers();
+      if (!state.isTransitioned) {
+        const next = JSON.parse(JSON.stringify(slotCoords));
+        Object.entries(slotMap).forEach(([slotStr, pid]) => {
+          const slot = Number(slotStr);
+          const role = players[pid].role;
+          const isFront = [4, 3, 2].includes(slot);
+          if (isFront) {
+            if (role === 'S' || role === 'OP') next[slot] = { x: 76, y: 18 };
+            else if (role === 'MB') next[slot] = { x: 50, y: 16 };
+            else if (role === 'OH') next[slot] = { x: 18, y: 18 };
+          } else {
+            if (role === 'S' || role === 'OP') next[slot] = { x: 78, y: 66 };
+            else if (role === 'OH') next[slot] = { x: 50, y: 78 };
+            else if (role === 'L' || role === 'MB') next[slot] = { x: 22, y: 66 };
+          }
+        });
+        slotCoords = next;
+        state.isTransitioned = true;
+        showToast('已轉位至進攻 / 防守 Base 位置', 'info');
+      } else {
+        applyPreset();
+      }
+      renderPlayers();
+      saveToStorage(false);
+    }
+
+    // 繪圖事件
+    let isDrawing = false, currentDraw = null;
+    function getDrawCoords(e) {
+      const rect = courtPlayArea.getBoundingClientRect();
+      return {
+        x: Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100)),
+        y: Math.max(0, Math.min(100, ((e.clientY - rect.top) / rect.height) * 100)),
+      };
+    }
+
+    drawOverlay.addEventListener('pointerdown', (e) => {
+      if (state.tool === 'move') return;
+      e.preventDefault();
+      drawOverlay.setPointerCapture(e.pointerId);
+      isDrawing = true;
+      currentDraw = { type: state.tool, color: state.drawColor, points: [getDrawCoords(e)] };
+      drawings.push(currentDraw);
+      renderDrawings();
+    });
+
+    drawOverlay.addEventListener('pointermove', (e) => {
+      if (!isDrawing || !currentDraw) return;
+      e.preventDefault();
+      const pt = getDrawCoords(e);
+      if (currentDraw.type === 'pen') currentDraw.points.push(pt);
+      else currentDraw.points = [currentDraw.points[0], pt];
+      renderDrawings();
+    });
+
+    const endDraw = () => {
+      if (!isDrawing) return;
+      isDrawing = false; currentDraw = null; saveToStorage(false);
+    };
+    drawOverlay.addEventListener('pointerup', endDraw);
+    drawOverlay.addEventListener('pointercancel', endDraw);
+
+    // 匯出 PNG 截圖
+    function exportBoardAsPNG() {
+      const isFull = state.view === 'full';
+      const W = 900, H = isFull ? 1660 : 945;
+      const canvas = document.createElement('canvas');
+      canvas.width = W; canvas.height = H;
+      const ctx = canvas.getContext('2d');
+
+      ctx.fillStyle = '#627997';
+      ctx.fillRect(0, 0, W, H);
+      const pad = W * 0.06, cw = W - pad * 2, ch = H - pad * 2;
+      ctx.fillStyle = '#f0d4af';
+      ctx.fillRect(pad, pad, cw, ch);
+      ctx.strokeStyle = 'rgba(255,255,255,0.92)';
+      ctx.lineWidth = 6;
+      ctx.strokeRect(pad, pad, cw, ch);
+
+      if (isFull) {
+        ctx.beginPath(); ctx.moveTo(pad, pad + ch * 0.5); ctx.lineTo(pad + cw, pad + ch * 0.5); ctx.stroke();
+        ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.moveTo(pad, pad + ch * 0.333); ctx.lineTo(pad + cw, pad + ch * 0.333); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(pad, pad + ch * 0.667); ctx.lineTo(pad + cw, pad + ch * 0.667); ctx.stroke();
+      } else {
+        ctx.lineWidth = 9;
+        ctx.beginPath(); ctx.moveTo(pad - 12, pad); ctx.lineTo(pad + cw + 12, pad); ctx.stroke();
+        ctx.lineWidth = 4.5;
+        ctx.beginPath(); ctx.moveTo(pad, pad + ch * 0.333); ctx.lineTo(pad + cw, pad + ch * 0.333); ctx.stroke();
+      }
+
+      drawings.forEach(d => {
+        if (!d.points || d.points.length < 2) return;
+        ctx.save();
+        ctx.strokeStyle = d.color; ctx.lineWidth = 6;
+        ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        if (d.type === 'dashed') ctx.setLineDash([14, 10]);
+        ctx.beginPath();
+        d.points.forEach((pt, idx) => {
+          const px = pad + (pt.x / 100) * cw, py = pad + (pt.y / 100) * ch;
+          if (idx === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        });
+        ctx.stroke();
+        ctx.restore();
+      });
+
+      const slotMap = getSlotPlayers();
+      for (let slot = 1; slot <= 6; slot++) {
+        const p = players[slotMap[slot]];
+        const c = slotCoords[slot];
+        const style = ROLE_COLORS[p.role] || ROLE_COLORS.OH;
+        const cx = pad + (c.x / 100) * cw, cy = pad + (toDisplayY(c.y) / 100) * ch;
+        const r = 38;
+        ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.fillStyle = style.bg; ctx.fill();
+        ctx.lineWidth = 4; ctx.strokeStyle = style.border; ctx.stroke();
+        ctx.fillStyle = style.text;
+        ctx.font = 'bold 20px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(p.label, cx, cy - 7);
+        ctx.font = 'bold 15px sans-serif';
+        ctx.fillText('#' + p.number, cx, cy + 12);
+        ctx.fillStyle = 'rgba(0,0,0,0.85)';
+        ctx.fillRect(cx - 38, cy + r + 3, 76, 22);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 14px sans-serif';
+        ctx.fillText(p.name, cx, cy + r + 14);
+      }
+
+      const link = document.createElement('a');
+      link.download = `排球戰術板_R${state.rotation}.png`;
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+      showToast('已匯出 PNG 戰術截圖', 'info');
+    }
+
+    // 編輯球員 Modal
+    const editModal = document.getElementById('editModal');
+    const editNameInput = document.getElementById('editNameInput');
+    const editRoleSelect = document.getElementById('editRoleSelect');
+    const editNumInput = document.getElementById('editNumInput');
+
+    function openEditModal(playerId) {
+      state.editingPlayerId = playerId;
+      const p = players[playerId];
+      editNameInput.value = p.name;
+      editRoleSelect.value = p.role;
+      editNumInput.value = p.number;
+      editModal.classList.remove('hidden');
+      editModal.classList.add('flex');
+    }
+    function closeEditModal() {
+      editModal.classList.add('hidden');
+      editModal.classList.remove('flex');
+      state.editingPlayerId = null;
+    }
+
+    document.getElementById('closeModalBtn').addEventListener('click', closeEditModal);
+    document.getElementById('cancelModalBtn').addEventListener('click', closeEditModal);
+    document.getElementById('saveModalBtn').addEventListener('click', () => {
+      if (!state.editingPlayerId) return;
+      const p = players[state.editingPlayerId];
+      p.name = editNameInput.value.trim() || p.name;
+      p.role = editRoleSelect.value;
+      p.number = parseInt(editNumInput.value, 10) || p.number;
+      closeEditModal();
+      renderPlayers();
+      saveToStorage(true);
+    });
+
+    // 底部三角形抽屜切換
+    const bottomDrawer = document.getElementById('bottomDrawer');
+    const drawerContent = document.getElementById('drawerContent');
+    document.getElementById('toggleDrawerBtn').addEventListener('click', () => {
+      const isOpen = !drawerContent.classList.contains('hidden');
+      if (isOpen) {
+        drawerContent.classList.add('hidden');
+        bottomDrawer.classList.remove('drawer-open');
+      } else {
+        drawerContent.classList.remove('hidden');
+        bottomDrawer.classList.add('drawer-open');
+      }
+    });
+
+    // 雲端同步控制
+    const gasUrlInput = document.getElementById('gasUrlInput');
+    gasUrlInput.addEventListener('change', () => {
+      const val = gasUrlInput.value.trim() || DEFAULT_GAS_URL;
+      localStorage.setItem(GAS_URL_KEY, val);
+      gasUrlInput.value = val;
+      showToast('已更新 Google Apps Script 連結', 'info');
+    });
+    document.getElementById('syncLightBtn').addEventListener('click', () => cloudPush(false));
+    document.getElementById('cloudPushBtn').addEventListener('click', () => cloudPush(false));
+    document.getElementById('cloudPullBtn').addEventListener('click', () => cloudPull(false));
+
+    // 控制面板事件綁定
+    document.getElementById('modeFreeBtn').addEventListener('click', () => {
+      state.mode = 'free'; renderConstraintLines(); updateUIControls(); saveToStorage(false);
+    });
+    document.getElementById('modeRotationBtn').addEventListener('click', () => {
+      state.mode = 'rotation'; slotCoords = JSON.parse(JSON.stringify(BASE_POSITIONS)); renderPlayers(); saveToStorage(false);
+    });
+    document.getElementById('viewHalfBtn').addEventListener('click', () => {
+      state.view = 'half'; renderCourtLines(); renderPlayers(); saveToStorage(false);
+    });
+    document.getElementById('viewFullBtn').addEventListener('click', () => {
+      state.view = 'full'; renderCourtLines(); renderPlayers(); saveToStorage(false);
+    });
+
+    function setRotation(r) {
+      state.rotation = r;
+      state.isTransitioned = false;
+      slotCoords = JSON.parse(JSON.stringify(BASE_POSITIONS));
+      renderPlayers();
+      saveToStorage(false);
+    }
+    document.querySelectorAll('.rot-btn').forEach(btn => {
+      btn.addEventListener('click', () => setRotation(Number(btn.dataset.r)));
+    });
+    document.getElementById('prevRotationBtn').addEventListener('click', () => setRotation(((state.rotation + 4) % 6) + 1));
+    document.getElementById('nextRotationBtn').addEventListener('click', () => setRotation((state.rotation % 6) + 1));
+
+    // 手機底部快捷列綁定
+    document.getElementById('mobilePrevRot').addEventListener('click', () => setRotation(((state.rotation + 4) % 6) + 1));
+    document.getElementById('mobileNextRot').addEventListener('click', () => setRotation((state.rotation % 6) + 1));
+    document.getElementById('mobileApplyBtn').addEventListener('click', applyPreset);
+    document.getElementById('mobileTransBtn').addEventListener('click', toggleTransition);
+
+    document.getElementById('autoLiberoToggle').addEventListener('change', (e) => {
+      state.autoLibero = e.target.checked; renderPlayers(); saveToStorage(false);
+    });
+    document.getElementById('liberoNoneBtn').addEventListener('click', () => { state.activeLibero = 'NONE'; renderPlayers(); saveToStorage(false); });
+    document.getElementById('liberoL1Btn').addEventListener('click', () => { state.activeLibero = 'L1'; renderPlayers(); saveToStorage(false); });
+    document.getElementById('liberoL2Btn').addEventListener('click', () => { state.activeLibero = 'L2'; renderPlayers(); saveToStorage(false); });
+
+    document.getElementById('phaseReceiveBtn').addEventListener('click', () => { state.phase = 'RECEIVE'; updateUIControls(); saveToStorage(false); });
+    document.getElementById('phaseServeBtn').addEventListener('click', () => { state.phase = 'SERVE'; updateUIControls(); saveToStorage(false); });
+
+    document.getElementById('sysOHBtn').addEventListener('click', () => {
+      state.system = 'OH_FOLLOW_S';
+      document.getElementById('sysOHBtn').className = 'sys-btn py-2 px-2 rounded-lg text-xs font-bold transition bg-sky-500/20 border border-sky-400/50 text-sky-200 min-h-[38px]';
+      document.getElementById('sysMBBtn').className = 'sys-btn py-2 px-2 rounded-lg text-xs font-bold transition bg-white/5 border border-white/10 text-zinc-400 hover:text-white min-h-[38px]';
+      renderPlayers(); saveToStorage(false);
+    });
+    document.getElementById('sysMBBtn').addEventListener('click', () => {
+      state.system = 'MB_FOLLOW_S';
+      document.getElementById('sysMBBtn').className = 'sys-btn py-2 px-2 rounded-lg text-xs font-bold transition bg-sky-500/20 border border-sky-400/50 text-sky-200 min-h-[38px]';
+      document.getElementById('sysOHBtn').className = 'sys-btn py-2 px-2 rounded-lg text-xs font-bold transition bg-white/5 border border-white/10 text-zinc-400 hover:text-white min-h-[38px]';
+      renderPlayers(); saveToStorage(false);
+    });
+
+    document.getElementById('formTradBtn').addEventListener('click', () => {
+      state.formation = 'TRADITIONAL';
+      document.getElementById('formTradBtn').className = 'form-btn py-2 px-3 rounded-lg text-xs font-bold transition text-left bg-amber-400/20 border border-amber-300/50 text-amber-200 flex items-center justify-between min-h-[40px]';
+      document.getElementById('formOPBtn').className = 'form-btn py-2 px-3 rounded-lg text-xs font-bold transition text-left bg-white/5 border border-white/10 text-zinc-400 hover:text-white flex items-center justify-between min-h-[40px]';
+      saveToStorage(false);
+    });
+    document.getElementById('formOPBtn').addEventListener('click', () => {
+      state.formation = 'OP_RECEIVE';
+      document.getElementById('formOPBtn').className = 'form-btn py-2 px-3 rounded-lg text-xs font-bold transition text-left bg-amber-400/20 border border-amber-300/50 text-amber-200 flex items-center justify-between min-h-[40px]';
+      document.getElementById('formTradBtn').className = 'form-btn py-2 px-3 rounded-lg text-xs font-bold transition text-left bg-white/5 border border-white/10 text-zinc-400 hover:text-white flex items-center justify-between min-h-[40px]';
+      saveToStorage(false);
+    });
+
+    document.getElementById('applyPresetBtn').addEventListener('click', applyPreset);
+    document.getElementById('transitionBtn').addEventListener('click', toggleTransition);
+
+    document.getElementById('toggleZones').addEventListener('change', (e) => { state.showZones = e.target.checked; renderCourtLines(); saveToStorage(false); });
+    document.getElementById('toggleConstraints').addEventListener('change', (e) => { state.showConstraints = e.target.checked; renderConstraintLines(); saveToStorage(false); });
+    document.getElementById('toggleArrows').addEventListener('change', (e) => { state.showArrows = e.target.checked; renderPresetArrows(); saveToStorage(false); });
+
+    document.querySelectorAll('.tool-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.tool = btn.dataset.tool;
+        document.querySelectorAll('.tool-btn').forEach(b => {
+          b.className = b.dataset.tool === state.tool
+            ? 'tool-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 transition bg-white text-black'
+            : 'tool-btn px-2 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 transition text-zinc-300 hover:bg-white/10';
+        });
+        drawOverlay.style.pointerEvents = state.tool === 'move' ? 'none' : 'auto';
+        drawOverlay.style.cursor = state.tool === 'move' ? 'default' : 'crosshair';
+      });
+    });
+
+    document.querySelectorAll('.color-dot').forEach(dot => {
+      dot.addEventListener('click', () => {
+        state.drawColor = dot.dataset.color;
+        document.querySelectorAll('.color-dot').forEach(d => d.classList.remove('active'));
+        dot.classList.add('active');
+      });
+    });
+
+    document.getElementById('undoDrawBtn').addEventListener('click', () => { drawings.pop(); renderDrawings(); saveToStorage(false); });
+    document.getElementById('clearDrawBtn').addEventListener('click', () => { drawings = []; renderDrawings(); saveToStorage(false); });
+
+    document.getElementById('exportPngBtn').addEventListener('click', exportBoardAsPNG);
+    document.getElementById('exportJsonBtn').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify({ state, teams, activeTeamId, players, slotCoords, drawings }, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = 'volleyball_tactics_teams.json';
-      a.click();
-    }
-    function importJson(e) {
+      a.href = url; a.download = `排球戰術備份_全隊伍_R${state.rotation}.json`; a.click();
+      URL.revokeObjectURL(url);
+      showToast('已匯出全部隊伍 JSON 備份檔', 'info');
+    });
+
+    document.getElementById('importJsonInput').addEventListener('change', (e) => {
       const file = e.target.files?.[0];
       if (!file) return;
       const reader = new FileReader();
       reader.onload = () => {
         try {
           const data = JSON.parse(reader.result);
-          if (Array.isArray(data.teams) && data.teams.length) {
-            state.teams = data.teams;
-            state.activeTeamId = data.activeTeamId || data.teams[0].id;
-            saveLocal();
-            renderAll();
-            showToast('已匯入球隊名單', true);
+          if (data.state) Object.assign(state, data.state);
+          if (Array.isArray(data.teams) && data.teams.length > 0) {
+            teams = data.teams;
+            activeTeamId = data.activeTeamId || teams[0].id;
+            syncActiveTeamPlayers();
+          } else if (data.players) {
+            getActiveTeam().players = data.players;
+            syncActiveTeamPlayers();
           }
-        } catch (_) { showToast('JSON 格式錯誤'); }
+          if (data.slotCoords) slotCoords = data.slotCoords;
+          if (Array.isArray(data.drawings)) drawings = data.drawings;
+          renderTeamSelect(); renderCourtLines(); renderDrawings(); renderPlayers(); saveToStorage(true);
+          showToast('已成功匯入 JSON 備份', 'info');
+        } catch (err) {
+          showToast('JSON 檔案格式不正確', 'error');
+        }
       };
       reader.readAsText(file);
-    }
-    function exportPng() {
-      const out = document.createElement('canvas');
-      out.width = courtCanvas.width;
-      out.height = courtCanvas.height;
-      const ctx = out.getContext('2d');
-      ctx.drawImage(courtCanvas, 0, 0);
-      ctx.drawImage(overlayCanvas, 0, 0);
-      ctx.drawImage(drawCanvas, 0, 0);
-      const a = document.createElement('a');
-      a.href = out.toDataURL('image/png');
-      a.download = 'volleyball_tactics.png';
-      a.click();
-    }
-    function saveGasUrl(val) { localStorage.setItem(GAS_KEY, (val || '').trim()); }
-    function getGasUrl() { return (localStorage.getItem(GAS_KEY) || DEFAULT_GAS_URL).trim(); }
+      e.target.value = '';
+    });
 
-    async function syncAllToCloud() {
-      const url = getGasUrl();
-      if (!url) return showToast('請先填入 Google Apps Script /exec 網址');
-      try {
-        document.getElementById('vtStorageStatus').textContent = '正在同步到 Google Sheet...';
-        const res = await fetch(url, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({
-            action: 'sync_all',
-            teams: state.teams.map(t => ({ teamId: t.id, teamName: t.name, payload: t }))
-          })
-        });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        document.getElementById('vtStorageStatus').textContent = '已同步到 Google Sheet';
-        showToast('Google Sheet 同步完成', true);
-      } catch (err) {
-        document.getElementById('vtStorageStatus').textContent = `同步失敗：${err.message}`;
-        showToast('同步失敗');
+    // 多隊伍管理
+    document.getElementById('teamSelect').addEventListener('change', (e) => {
+      activeTeamId = e.target.value;
+      syncActiveTeamPlayers();
+      renderPlayers();
+      saveToStorage(false);
+      showToast(`已切換至「${getActiveTeam().name}」`, 'info');
+    });
+
+    const teamNameModal = document.getElementById('teamNameModal');
+    const teamNameModalTitle = document.getElementById('teamNameModalTitle');
+    const teamNameInput = document.getElementById('teamNameInput');
+
+    function openTeamNameModal(mode) {
+      teamNameModalMode = mode;
+      teamNameModalTitle.textContent = mode === 'add' ? '新增球隊' : '重新命名球隊';
+      teamNameInput.value = mode === 'add' ? '' : getActiveTeam().name;
+      teamNameModal.classList.remove('hidden');
+      teamNameModal.classList.add('flex');
+      setTimeout(() => teamNameInput.focus(), 50);
+    }
+    function closeTeamNameModal() {
+      teamNameModal.classList.add('hidden');
+      teamNameModal.classList.remove('flex');
+    }
+
+    document.getElementById('addTeamBtn').addEventListener('click', () => openTeamNameModal('add'));
+    document.getElementById('renameTeamBtn').addEventListener('click', () => openTeamNameModal('rename'));
+    document.getElementById('cancelTeamNameBtn').addEventListener('click', closeTeamNameModal);
+
+    document.getElementById('confirmTeamNameBtn').addEventListener('click', () => {
+      const name = teamNameInput.value.trim();
+      if (!name) { showToast('請輸入有效的球隊名稱', 'error'); return; }
+      if (teamNameModalMode === 'add') {
+        const newTeam = { id: 'team_' + Date.now(), name, players: JSON.parse(JSON.stringify(defaultPlayers)) };
+        teams.push(newTeam); activeTeamId = newTeam.id; syncActiveTeamPlayers();
+        showToast(`已新增球隊「${name}」`, 'info');
+      } else {
+        getActiveTeam().name = name;
+        showToast(`已重新命名為「${name}」`, 'info');
       }
+      renderTeamSelect(); renderPlayers(); saveToStorage(true); closeTeamNameModal();
+    });
+
+    document.getElementById('deleteTeamBtn').addEventListener('click', () => {
+      if (teams.length <= 1) { showToast('至少需要保留一隊，無法刪除', 'error'); return; }
+      const deletedName = getActiveTeam().name;
+      teams = teams.filter(t => t.id !== activeTeamId);
+      activeTeamId = teams[0].id; syncActiveTeamPlayers();
+      renderTeamSelect(); renderPlayers(); saveToStorage(true);
+      showToast(`已刪除「${deletedName}」`, 'info');
+    });
+
+    // 批次管理名單 Modal
+    const rosterModal = document.getElementById('rosterModal');
+    const rosterFormList = document.getElementById('rosterFormList');
+    const rosterModalTeamName = document.getElementById('rosterModalTeamName');
+    const ROSTER_ORDER = ['S', 'OH1', 'OH2', 'MB1', 'MB2', 'OP', 'L1', 'L2'];
+
+    function openRosterModal() {
+      const team = getActiveTeam();
+      rosterModalTeamName.textContent = `當前球隊：${team.name}`;
+      rosterFormList.innerHTML = ROSTER_ORDER.map(pid => {
+        const p = team.players[pid] || defaultPlayers[pid];
+        return `
+          <div class="grid grid-cols-12 gap-2 items-center p-2 rounded-xl bg-black/50 border border-white/10" data-pid="${pid}">
+            <div class="col-span-2 text-xs font-extrabold text-amber-300 text-center">${pid}</div>
+            <div class="col-span-4">
+              <input type="text" class="r-name w-full px-2.5 py-1.5 rounded-lg bg-zinc-900 border border-white/15 text-xs text-white focus:outline-none focus:border-amber-300" value="${p.name}" placeholder="姓名">
+            </div>
+            <div class="col-span-4">
+              <select class="r-role w-full px-2 py-1.5 rounded-lg bg-zinc-900 border border-white/15 text-xs text-white focus:outline-none focus:border-amber-300">
+                <option value="S" ${p.role === 'S' ? 'selected' : ''}>S (二傳)</option>
+                <option value="OH" ${p.role === 'OH' ? 'selected' : ''}>OH (主攻)</option>
+                <option value="MB" ${p.role === 'MB' ? 'selected' : ''}>MB (副攻)</option>
+                <option value="OP" ${p.role === 'OP' ? 'selected' : ''}>OP (接應)</option>
+                <option value="L" ${p.role === 'L' ? 'selected' : ''}>L (自由人)</option>
+              </select>
+            </div>
+            <div class="col-span-2">
+              <input type="number" min="1" max="99" class="r-num w-full px-1.5 py-1.5 rounded-lg bg-zinc-900 border border-white/15 text-xs text-white text-center focus:outline-none focus:border-amber-300" value="${p.number}">
+            </div>
+          </div>
+        `;
+      }).join('');
+      rosterModal.classList.remove('hidden');
+      rosterModal.classList.add('flex');
+    }
+    function closeRosterModal() {
+      rosterModal.classList.add('hidden');
+      rosterModal.classList.remove('flex');
     }
 
-    let toastTimer = null;
-    function showToast(msg, ok = false) {
-      const el = document.getElementById('toast');
-      el.textContent = msg;
-      el.classList.toggle('ok', ok);
-      el.classList.add('show');
-      clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => el.classList.remove('show'), 2000);
-    }
+    document.getElementById('openRosterModalBtn').addEventListener('click', openRosterModal);
+    document.getElementById('closeRosterModalBtn').addEventListener('click', closeRosterModal);
+    document.getElementById('cancelRosterBtn').addEventListener('click', closeRosterModal);
+    document.getElementById('applyRosterBtn').addEventListener('click', () => {
+      const team = getActiveTeam();
+      rosterFormList.querySelectorAll('[data-pid]').forEach(row => {
+        const pid = row.dataset.pid;
+        const nameVal = row.querySelector('.r-name').value.trim();
+        const roleVal = row.querySelector('.r-role').value;
+        const numVal = parseInt(row.querySelector('.r-num').value, 10);
+        if (!team.players[pid]) team.players[pid] = { id: pid, label: pid, role: roleVal, name: pid, number: 1 };
+        team.players[pid].name = nameVal || team.players[pid].name;
+        team.players[pid].role = roleVal;
+        if (!isNaN(numVal) && numVal >= 1 && numVal <= 99) team.players[pid].number = numVal;
+      });
+      syncActiveTeamPlayers();
+      renderPlayers();
+      saveToStorage(true);
+      closeRosterModal();
+      showToast(`已套用「${team.name}」最新名單並同步`, 'info');
+    });
 
-    window.addEventListener('resize', resizeCanvases);
-    document.addEventListener('DOMContentLoaded', () => {
-      loadLocal();
-      document.getElementById('gasUrlInput').value = getGasUrl();
-      setStorageDrawerOpen(localStorage.getItem(DRAWER_KEY) === '1', false);
-      setDrawTool('move');
-      resizeCanvases();
+    // 初始化
+    window.addEventListener('DOMContentLoaded', () => {
+      loadFromStorage();
+      gasUrlInput.value = getGasUrl();
+      renderTeamSelect();
+      renderCourtLines();
+      renderDrawings();
+      renderPlayers();
+      cloudPull(true);
     });
   </script>
 </body>
