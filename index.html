@@ -1,151 +1,1250 @@
-<!-- ==========================================
-     儲存與匯出（最底摺疊區 · 預設隱藏）
-     ========================================== -->
-<section class="vt-footer-drawer" id="vtStorageSection">
-  <button
-    type="button"
-    class="vt-drawer-toggle"
-    id="vtStorageToggle"
-    aria-expanded="false"
-    aria-controls="vtStorageBody"
-    onclick="toggleStorageDrawer()"
-  >
-    <span class="vt-drawer-title">儲存與匯出</span>
-    <span class="vt-caret" id="vtStorageCaret" aria-hidden="true">▸</span>
-  </button>
-
-  <div class="vt-drawer-body" id="vtStorageBody" hidden>
-    <div class="vt-drawer-actions">
-      <button type="button" class="vt-btn" onclick="exportTeamsJson()">匯出 JSON</button>
-      <button type="button" class="vt-btn" onclick="triggerImportJson()">匯入 JSON</button>
-      <button type="button" class="vt-btn" onclick="exportBoardPng()">匯出 PNG</button>
-      <button type="button" class="vt-btn vt-btn-primary" onclick="syncAllTeamsToCloudSafe()">同步 Google Sheet</button>
-    </div>
-    <input type="file" id="vtImportJsonInput" accept=".json,application/json" hidden onchange="handleImportJson(event)" />
-    <p class="vt-drawer-status" id="vtStorageStatus">已自動儲存於本機 (localStorage)</p>
-  </div>
-</section>
-
-<style>
-  .vt-footer-drawer {
-    margin-top: 16px;
-    background: rgba(18, 18, 22, 0.72);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    border-radius: 14px;
-    overflow: hidden;
-  }
-
-  .vt-drawer-toggle {
-    width: 100%;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 12px 14px;
-    background: #000000;
-    color: #f4f4f6;
-    border: 0;
-    font-size: 14px;
-    font-weight: 600;
-    cursor: pointer;
-    touch-action: manipulation;
-  }
-
-  .vt-caret {
-    display: inline-block;
-    font-size: 12px;
-    color: #a1a1aa;
-    transition: transform 0.18s ease, color 0.18s ease;
-  }
-
-  .vt-drawer-toggle[aria-expanded="true"] .vt-caret {
-    transform: rotate(90deg); /* ▸ 轉為 ▾ 視覺效果 */
-    color: #ffffff;
-  }
-
-  .vt-drawer-body {
-    padding: 12px 14px 14px;
-    border-top: 1px solid rgba(255, 255, 255, 0.08);
-    background: #000000;
-  }
-
-  .vt-drawer-actions {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
-  }
-
-  .vt-btn {
-    padding: 10px 12px;
-    border-radius: 10px;
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    background: rgba(255, 255, 255, 0.06);
-    color: #ffffff;
-    font-size: 13px;
-    font-weight: 500;
-    cursor: pointer;
-  }
-
-  .vt-btn-primary {
-    background: rgba(59, 130, 246, 0.25);
-    border-color: rgba(96, 165, 250, 0.55);
-  }
-
-  .vt-drawer-status {
-    margin: 10px 0 0;
-    font-size: 12px;
-    color: #a1a1aa;
-  }
-</style>
-
-<script>
-  const VT_DRAWER_STATE_KEY = 'VolleyballTactics_StorageOpen_v1';
-
-  function setStorageDrawerOpen(isOpen, persist = true) {
-    const btn = document.getElementById('vtStorageToggle');
-    const body = document.getElementById('vtStorageBody');
-    const caret = document.getElementById('vtStorageCaret');
-    if (!btn || !body || !caret) return;
-
-    btn.setAttribute('aria-expanded', String(Boolean(isOpen)));
-    body.hidden = !isOpen;
-    caret.textContent = isOpen ? '▾' : '▸';
-    if (persist) {
-      localStorage.setItem(VT_DRAWER_STATE_KEY, isOpen ? '1' : '0');
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>排球戰術板 · Volleyball Tactics Board</title>
+  <style>
+    :root {
+      --bg-oled: #000000;
+      --panel-bg: rgba(18, 18, 22, 0.78);
+      --panel-border: rgba(255, 255, 255, 0.12);
+      --text-main: #f4f4f6;
+      --text-muted: #a1a1aa;
+      --accent: #60a5fa;
+      --accent-soft: rgba(59, 130, 246, 0.22);
+      --danger: #f87171;
+      --ok: #34d399;
+      --court-wood-1: #f5e6d8;
+      --court-wood-2: #ebd5c3;
+      --court-line: #ffffff;
+      --out-zone: #cbd8e6;
+      --net-color: #334155;
     }
-  }
 
-  function toggleStorageDrawer() {
-    const isOpen = document.getElementById('vtStorageToggle')?.getAttribute('aria-expanded') === 'true';
-    setStorageDrawerOpen(!isOpen, true);
-  }
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
 
-  // 預設隱藏（除非之前有手動展開並記低）
-  document.addEventListener('DOMContentLoaded', () => {
-    const saved = localStorage.getItem(VT_DRAWER_STATE_KEY);
-    setStorageDrawerOpen(saved === '1', false);
-  });
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg-oled);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang HK", "Noto Sans TC", sans-serif;
+      min-height: 100dvh;
+    }
 
-  function setStorageStatus(msg) {
-    const el = document.getElementById('vtStorageStatus');
-    if (el) el.textContent = msg;
-  }
+    .app-shell {
+      max-width: 1360px;
+      margin: 0 auto;
+      padding: 14px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 360px;
+      gap: 14px;
+      align-items: start;
+    }
 
-  function triggerImportJson() {
-    document.getElementById('vtImportJsonInput')?.click();
-  }
-
-  // 下面幾個函式按你原本 index.html 嘅 state 名稱微調即可
-  async function syncAllTeamsToCloudSafe() {
-    try {
-      setStorageStatus('正在同步到 Google Sheet...');
-      if (typeof syncAllTeamsToCloud === 'function' && Array.isArray(window.teamsData)) {
-        await syncAllTeamsToCloud(window.teamsData);
+    @media (max-width: 980px) {
+      .app-shell {
+        grid-template-columns: 1fr;
       }
-      setStorageStatus(`已同步（${new Date().toLocaleTimeString('en-GB', { hour12: false })}）`);
-    } catch (err) {
-      setStorageStatus(`同步失敗：${err.message}`);
     }
-  }
-</script>
+
+    .glass-card {
+      background: var(--panel-bg);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--panel-border);
+      border-radius: 16px;
+    }
+
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 14px;
+      margin-bottom: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+
+    .badge {
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-muted);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    button, select, input {
+      font-family: inherit;
+      color: var(--text-main);
+    }
+
+    .btn {
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 10px;
+      padding: 7px 11px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .btn:hover { background: rgba(255, 255, 255, 0.13); }
+    .btn.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: #dbeafe;
+    }
+    .btn.danger {
+      border-color: rgba(248, 113, 113, 0.45);
+      color: #fecaca;
+    }
+
+    .board-wrap {
+      position: relative;
+      padding: 12px;
+    }
+
+    .board-stage {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 10;
+      min-height: 360px;
+      border-radius: 14px;
+      overflow: hidden;
+      background: var(--out-zone);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      touch-action: none;
+      user-select: none;
+    }
+
+    canvas.layer {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    #courtCanvas { z-index: 1; }
+    #overlayCanvas { z-index: 2; pointer-events: none; }
+    #drawCanvas { z-index: 3; }
+
+    .toast {
+      position: absolute;
+      left: 50%;
+      bottom: 14px;
+      transform: translateX(-50%);
+      z-index: 10;
+      background: rgba(0, 0, 0, 0.85);
+      border: 1px solid rgba(248, 113, 113, 0.65);
+      color: #fecaca;
+      padding: 7px 13px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+      white-space: nowrap;
+    }
+
+    .toast.show { opacity: 1; }
+    .toast.ok {
+      border-color: rgba(52, 211, 153, 0.65);
+      color: #d1fae5;
+    }
+
+    .sidebar {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .panel {
+      padding: 13px;
+    }
+
+    .panel-title {
+      margin: 0 0 10px;
+      font-size: 13px;
+      font-weight: 700;
+      color: #e4e4e7;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      margin-bottom: 8px;
+    }
+
+    .field label {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .field input, .field select {
+      background: #0b0b0e;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 8px;
+      padding: 7px 9px;
+      font-size: 12px;
+    }
+
+    .rot-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 10px;
+      padding: 8px 10px;
+      margin-bottom: 8px;
+      font-size: 12px;
+    }
+
+    .player-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 250px;
+      overflow-y: auto;
+    }
+
+    .player-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 9px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      font-size: 12px;
+    }
+
+    .pos-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 30px;
+      padding: 2px 6px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      background: rgba(96, 165, 250, 0.22);
+      color: #dbeafe;
+    }
+
+    /* 最底摺疊區：儲存與匯出（預設隱藏） */
+    .vt-footer-drawer {
+      margin-top: 4px;
+      background: #000000;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 14px;
+      overflow: hidden;
+    }
+
+    .vt-drawer-toggle {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 14px;
+      background: #000000;
+      color: #f4f4f6;
+      border: 0;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .vt-caret {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .vt-drawer-body {
+      padding: 12px 14px 14px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      background: #000000;
+    }
+
+    .vt-drawer-status {
+      margin: 8px 0 0;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: 100%;
+      max-width: 540px;
+      max-height: 85dvh;
+      overflow-y: auto;
+      padding: 16px;
+    }
+    .batch-grid {
+      display: grid;
+      grid-template-columns: 74px 1fr 78px 66px;
+      gap: 6px;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <div>
+      <div class="glass-card topbar">
+        <div class="brand">
+          <h1>排球戰術板</h1>
+          <span class="badge" id="modeBadge">半場 · 接發球</span>
+        </div>
+        <div class="toolbar">
+          <button class="btn active" id="viewHalfBtn" onclick="setViewMode('half')">半場</button>
+          <button class="btn" id="viewFullBtn" onclick="setViewMode('full')">全場</button>
+          <button class="btn active" id="rotModeBtn" onclick="toggleRotationMode()">輪轉防越位: 開</button>
+          <button class="btn active" id="zoneHintBtn" onclick="toggleZoneHint()">合法區: 開</button>
+          <button class="btn active" id="zoneNumBtn" onclick="toggleZoneNumbers()">1-6位: 開</button>
+        </div>
+      </div>
+
+      <div class="glass-card board-wrap">
+        <div class="board-stage" id="boardStage">
+          <canvas class="layer" id="courtCanvas"></canvas>
+          <canvas class="layer" id="overlayCanvas"></canvas>
+          <canvas class="layer" id="drawCanvas"></canvas>
+          <div class="toast" id="toast"></div>
+        </div>
+
+        <div class="toolbar" style="margin-top: 10px; justify-content: space-between;">
+          <div class="toolbar">
+            <button class="btn" id="toolMoveBtn" onclick="setDrawTool('move')">拖曳棋子</button>
+            <button class="btn" id="toolPenBtn" onclick="setDrawTool('pen')">畫筆</button>
+            <button class="btn" id="toolArrowBtn" onclick="setDrawTool('arrow')">箭咀</button>
+            <button class="btn" id="toolDashBtn" onclick="setDrawTool('dash')">虛線</button>
+            <button class="btn" onclick="undoStroke()">還原</button>
+            <button class="btn danger" onclick="clearStrokes()">清除畫筆</button>
+          </div>
+          <div class="toolbar">
+            <button class="btn" onclick="animateTransition('base')">一鍵轉位 (Base)</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <aside class="sidebar">
+      <section class="glass-card panel">
+        <div class="panel-title">
+          <span>輪轉與攻防狀態</span>
+          <span class="badge" id="liberoStatus">L 替換: 自動</span>
+        </div>
+        <div class="rot-bar">
+          <button class="btn" onclick="rotateTeam(-1)">↺ 逆轉</button>
+          <div><strong id="rotLabel">輪轉 R1</strong> · <span id="phaseLabel">接發球</span></div>
+          <button class="btn" onclick="rotateTeam(1)">順轉 ↻</button>
+        </div>
+        <div class="grid-2" style="margin-bottom: 8px;">
+          <button class="btn active" id="phaseRecBtn" onclick="setPhase('receive')">接發球 (Receive)</button>
+          <button class="btn" id="phaseSrvBtn" onclick="setPhase('serve')">發球佈防 (Serve)</button>
+        </div>
+        <div class="grid-2">
+          <select id="presetSelect" class="btn" style="text-align:left;">
+            <option value="oh_l_s_short">傳統 OH + L 接發 (S最短)</option>
+            <option value="op_rec_s_short">OP 接發模式 (S最短)</option>
+            <option value="oh_follow_s">OH 跟 S 接發</option>
+            <option value="mb_follow_s">MB 跟 S 接發</option>
+          </select>
+          <button class="btn active" onclick="applyReceivePreset()">套用接發球企位</button>
+        </div>
+      </section>
+
+      <section class="glass-card panel">
+        <div class="panel-title">
+          <span>球隊與預設名單</span>
+          <button class="btn" onclick="openBatchModal()">管理名單</button>
+        </div>
+        <div class="grid-2" style="margin-bottom: 8px;">
+          <select id="teamSelect" class="btn" style="text-align:left;" onchange="switchTeam(this.value)"></select>
+          <button class="btn" onclick="addTeam()">+ 新增球隊</button>
+        </div>
+        <div class="grid-2" style="margin-bottom: 8px;">
+          <button class="btn" onclick="renameTeam()">重新命名</button>
+          <button class="btn danger" onclick="deleteTeam()">刪除球隊</button>
+        </div>
+        <div class="player-list" id="playerList"></div>
+      </section>
+
+      <section class="glass-card panel" id="editPanel">
+        <div class="panel-title">
+          <span>編輯選中球員</span>
+          <span class="badge" id="selectedSlotBadge">未選取</span>
+        </div>
+        <div class="grid-3">
+          <div class="field">
+            <label>姓名</label>
+            <input id="editName" type="text" placeholder="球員名" oninput="updateSelectedPlayer()" />
+          </div>
+          <div class="field">
+            <label>位置代號</label>
+            <select id="editRole" onchange="updateSelectedPlayer()">
+              <option value="S">S</option>
+              <option value="OH">OH</option>
+              <option value="MB">MB</option>
+              <option value="OP">OP</option>
+              <option value="L">L</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>背號</label>
+            <input id="editNum" type="text" placeholder="#" oninput="updateSelectedPlayer()" />
+          </div>
+        </div>
+      </section>
+
+      <!-- 最底摺疊區：儲存與匯出（預設隱藏，三角形箭咀切換） -->
+      <section class="vt-footer-drawer" id="vtStorageSection">
+        <button
+          type="button"
+          class="vt-drawer-toggle"
+          id="vtStorageToggle"
+          aria-expanded="false"
+          aria-controls="vtStorageBody"
+          onclick="toggleStorageDrawer()"
+        >
+          <span>儲存與匯出</span>
+          <span class="vt-caret" id="vtStorageCaret" aria-hidden="true">▸</span>
+        </button>
+
+        <div class="vt-drawer-body" id="vtStorageBody" hidden>
+          <div class="grid-2" style="margin-bottom: 8px;">
+            <button type="button" class="btn" onclick="exportJson()">匯出 JSON</button>
+            <button type="button" class="btn" onclick="document.getElementById('importJsonInput').click()">匯入 JSON</button>
+            <button type="button" class="btn" onclick="exportPng()">匯出 PNG</button>
+            <button type="button" class="btn active" onclick="syncAllToCloud()">同步 Google Sheet</button>
+          </div>
+          <div class="field" style="margin-bottom: 4px;">
+            <label>Google Apps Script /exec 網址</label>
+            <input id="gasUrlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec" onchange="saveGasUrl(this.value)" />
+          </div>
+          <input type="file" id="importJsonInput" accept=".json,application/json" hidden onchange="importJson(event)" />
+          <p class="vt-drawer-status" id="vtStorageStatus">已自動儲存於本機 (localStorage)</p>
+        </div>
+      </section>
+    </aside>
+  </div>
+
+  <!-- 批次管理名單 Modal -->
+  <div class="modal-backdrop" id="batchModal">
+    <div class="glass-card modal">
+      <div class="panel-title">
+        <span>批次管理當前球隊名單（8 人含 L1/L2）</span>
+        <button class="btn" onclick="closeBatchModal()">關閉</button>
+      </div>
+      <div id="batchRows"></div>
+      <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:10px;">
+        <button class="btn" onclick="closeBatchModal()">取消</button>
+        <button class="btn active" onclick="saveBatchRoster()">儲存並套用</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'VolleyballTactics_v2';
+    const DRAWER_KEY = 'VolleyballTactics_StorageOpen_v1';
+    const GAS_KEY = 'VolleyballTactics_GasUrl_v1';
+    const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbxqc2ueNfhTwAG3lRG_0mLEFbsztPyr6TSQGcxQ6Zka0Qk75RvKvXO12rAq1GTENnU9Fg/exec';
+
+    // 6 個輪轉格位（1=右後, 2=右前, 3=中前, 4=左前, 5=左後, 6=中後）
+    const SLOT_COORDS = {
+      1: { x: 0.80, y: 0.76 },
+      2: { x: 0.80, y: 0.34 },
+      3: { x: 0.50, y: 0.34 },
+      4: { x: 0.20, y: 0.34 },
+      5: { x: 0.20, y: 0.76 },
+      6: { x: 0.50, y: 0.76 }
+    };
+
+    function createDefaultTeams() {
+      const makeRoster = (prefix, sNum, oh1Num, oh2Num, mb1Num, mb2Num, opNum) => ([
+        { id: 'p_s',   name: `${prefix} S`,   role: 'S',  num: sNum },
+        { id: 'p_oh1', name: `${prefix} OH1`, role: 'OH', num: oh1Num },
+        { id: 'p_mb1', name: `${prefix} MB1`, role: 'MB', num: mb1Num },
+        { id: 'p_op',  name: `${prefix} OP`,  role: 'OP', num: opNum },
+        { id: 'p_oh2', name: `${prefix} OH2`, role: 'OH', num: oh2Num },
+        { id: 'p_mb2', name: `${prefix} MB2`, role: 'MB', num: mb2Num },
+        { id: 'p_l1',  name: `${prefix} L1`,  role: 'L',  num: '1' },
+        { id: 'p_l2',  name: `${prefix} L2`,  role: 'L',  num: '99' }
+      ]);
+      return [
+        { id: 'team_a', name: '預設球隊 A', roster: makeRoster('A', '2', '7', '11', '5', '12', '9') },
+        { id: 'team_m', name: '校隊男子組', roster: makeRoster('男', '4', '8', '14', '6', '15', '10') },
+        { id: 'team_w', name: '校隊女子組', roster: makeRoster('女', '1', '3', '13', '5', '16', '12') }
+      ];
+    }
+
+    const state = {
+      viewMode: 'half',
+      rotationMode: true,
+      zoneHint: true,
+      zoneNumbers: true,
+      phase: 'receive',
+      tool: 'move',
+      rotation: 0, // 0..5
+      activeTeamId: 'team_a',
+      teams: createDefaultTeams(),
+      // slot 1..6 對應 roster index (0..5 為主力，L1/L2 可替換後排 MB)
+      lineup: [0, 1, 2, 3, 4, 5],
+      liberoActiveSlot: null,
+      liberoId: 'p_l1',
+      positions: {},
+      sStartPos: null,
+      selectedSlot: 1,
+      strokes: []
+    };
+
+    const courtCanvas = document.getElementById('courtCanvas');
+    const overlayCanvas = document.getElementById('overlayCanvas');
+    const drawCanvas = document.getElementById('drawCanvas');
+    const stage = document.getElementById('boardStage');
+
+    let draggingSlot = null;
+    let dragOffset = { x: 0, y: 0 };
+    let currentStroke = null;
+    let animFrame = null;
+
+    function getActiveTeam() {
+      return state.teams.find(t => t.id === state.activeTeamId) || state.teams[0];
+    }
+
+    function getCourtRect() {
+      const w = stage.clientWidth;
+      const h = stage.clientHeight;
+      if (state.viewMode === 'half') {
+        const padX = w * 0.08;
+        const top = h * 0.14;
+        const bottom = h * 0.90;
+        return { x: padX, y: top, w: w - padX * 2, h: bottom - top, netY: top };
+      }
+      const padX = w * 0.07;
+      const top = h * 0.10;
+      const bottom = h * 0.92;
+      return { x: padX, y: top, w: w - padX * 2, h: bottom - top, netY: top + (bottom - top) * 0.5 };
+    }
+
+    function normToStage(nx, ny) {
+      const r = getCourtRect();
+      if (state.viewMode === 'half') {
+        return { x: r.x + nx * r.w, y: r.netY + ny * r.h };
+      }
+      const halfH = r.h * 0.5;
+      return { x: r.x + nx * r.w, y: r.netY + ny * halfH };
+    }
+
+    function stageToNorm(px, py) {
+      const r = getCourtRect();
+      if (state.viewMode === 'half') {
+        return { x: (px - r.x) / r.w, y: (py - r.netY) / r.h };
+      }
+      const halfH = r.h * 0.5;
+      return { x: (px - r.x) / r.w, y: (py - r.netY) / halfH };
+    }
+
+    function resetPositionsToRotation() {
+      state.positions = {};
+      for (let slot = 1; slot <= 6; slot++) {
+        const rotatedIdx = (slot - 1 + state.rotation) % 6;
+        const base = SLOT_COORDS[rotatedIdx + 1];
+        state.positions[slot] = { x: base.x, y: base.y };
+      }
+      applyAutoLiberoSwap();
+    }
+
+    function applyAutoLiberoSwap() {
+      const team = getActiveTeam();
+      const backSlots = [1, 6, 5];
+      let swapped = false;
+      for (const slot of backSlots) {
+        const player = team.roster[state.lineup[slot - 1]];
+        if (player && player.role === 'MB') {
+          state.liberoActiveSlot = slot;
+          state.liberoId = state.rotation % 2 === 0 ? 'p_l1' : 'p_l2';
+          swapped = true;
+          break;
+        }
+      }
+      if (!swapped) state.liberoActiveSlot = null;
+      document.getElementById('liberoStatus').textContent =
+        state.liberoActiveSlot ? `L 替換: 格${state.liberoActiveSlot}` : 'L 替換: 待機';
+    }
+
+    function getSlotPlayer(slot) {
+      const team = getActiveTeam();
+      if (state.liberoActiveSlot === slot) {
+        return team.roster.find(p => p.id === state.liberoId) || team.roster[6];
+      }
+      return team.roster[state.lineup[slot - 1]];
+    }
+
+    // 輪轉越位合法矩形計算（簡化排球相鄰限制：前排 4-3-2 左右序、後排 5-6-1 左右序、前後 4/5、3/6、2/1）
+    function getLegalBounds(slot) {
+      const pos = state.positions;
+      const minX = 0.06, maxX = 0.94, minY = 0.08, maxY = 0.95;
+      const eps = 0.035;
+      const frontRow = [4, 3, 2];
+      const backRow = [5, 6, 1];
+      let loX = minX, hiX = maxX, loY = minY, hiY = maxY;
+
+      const isFront = frontRow.includes(slot);
+      const row = isFront ? frontRow : backRow;
+      const idx = row.indexOf(slot);
+      if (idx > 0) loX = Math.max(loX, pos[row[idx - 1]].x + eps);
+      if (idx < row.length - 1) hiX = Math.min(hiX, pos[row[idx + 1]].x - eps);
+
+      const pairMap = { 4: 5, 5: 4, 3: 6, 6: 3, 2: 1, 1: 2 };
+      const mate = pairMap[slot];
+      if (isFront) {
+        hiY = Math.min(hiY, pos[mate].y - eps);
+      } else {
+        loY = Math.max(loY, pos[mate].y + eps);
+      }
+      return { loX, hiX, loY, hiY };
+    }
+
+    function clampToLegal(slot, candidate) {
+      const clamped = {
+        x: Math.max(0.05, Math.min(0.95, candidate.x)),
+        y: Math.max(0.06, Math.min(0.96, candidate.y))
+      };
+      if (!state.rotationMode) return { pos: clamped, fault: false };
+      const b = getLegalBounds(slot);
+      const fault = clamped.x < b.loX || clamped.x > b.hiX || clamped.y < b.loY || clamped.y > b.hiY;
+      return {
+        pos: {
+          x: Math.max(b.loX, Math.min(b.hiX, clamped.x)),
+          y: Math.max(b.loY, Math.min(b.hiY, clamped.y))
+        },
+        fault
+      };
+    }
+
+    function findSetterSlot() {
+      for (let s = 1; s <= 6; s++) {
+        if (getSlotPlayer(s)?.role === 'S') return s;
+      }
+      return 2;
+    }
+
+    function applyReceivePreset() {
+      const preset = document.getElementById('presetSelect').value;
+      const sSlot = findSetterSlot();
+      state.sStartPos = { ...state.positions[sSlot] };
+
+      const targets = {};
+      for (let s = 1; s <= 6; s++) {
+        const p = getSlotPlayer(s);
+        const isFront = [2, 3, 4].includes(s);
+        if (p?.role === 'S') {
+          // S 走最短距離插向網前 2.5 號位
+          targets[s] = { x: 0.66, y: 0.16 };
+        } else if (preset === 'oh_l_s_short') {
+          targets[s] = p?.role === 'L' || p?.role === 'OH'
+            ? { x: isFront ? 0.24 : 0.50, y: isFront ? 0.34 : 0.72 }
+            : { x: s === 1 ? 0.84 : 0.45, y: isFront ? 0.22 : 0.84 };
+        } else if (preset === 'op_rec_s_short') {
+          targets[s] = p?.role === 'OP' || p?.role === 'OH'
+            ? { x: isFront ? 0.26 : 0.52, y: isFront ? 0.35 : 0.70 }
+            : { x: isFront ? 0.55 : 0.82, y: isFront ? 0.25 : 0.80 };
+        } else if (preset === 'oh_follow_s') {
+          targets[s] = p?.role === 'OH'
+            ? { x: 0.56, y: 0.28 }
+            : { x: SLOT_COORDS[s].x, y: isFront ? 0.32 : 0.76 };
+        } else {
+          targets[s] = p?.role === 'MB'
+            ? { x: 0.58, y: 0.28 }
+            : { x: SLOT_COORDS[s].x, y: isFront ? 0.32 : 0.76 };
+        }
+      }
+
+      animateToPositions(targets);
+      showToast('已套用接發球企位（標示 S 最短跑位）', true);
+    }
+
+    function animateTransition(type) {
+      const targets = {};
+      for (let s = 1; s <= 6; s++) {
+        const p = getSlotPlayer(s);
+        if (p?.role === 'S') targets[s] = { x: 0.68, y: 0.14 };
+        else if (p?.role === 'OH') targets[s] = { x: s <= 3 ? 0.18 : 0.22, y: type === 'base' ? 0.24 : 0.74 };
+        else if (p?.role === 'OP') targets[s] = { x: 0.84, y: type === 'base' ? 0.24 : 0.72 };
+        else if (p?.role === 'MB') targets[s] = { x: 0.50, y: type === 'base' ? 0.20 : 0.84 };
+        else targets[s] = { x: 0.50, y: 0.78 };
+      }
+      animateToPositions(targets);
+    }
+
+    function animateToPositions(targets) {
+      if (animFrame) cancelAnimationFrame(animFrame);
+      const start = performance.now();
+      const duration = 380;
+      const from = JSON.parse(JSON.stringify(state.positions));
+
+      const step = (now) => {
+        const t = Math.min(1, (now - start) / duration);
+        const ease = 1 - Math.pow(1 - t, 3);
+        for (let s = 1; s <= 6; s++) {
+          if (!targets[s]) continue;
+          state.positions[s] = {
+            x: from[s].x + (targets[s].x - from[s].x) * ease,
+            y: from[s].y + (targets[s].y - from[s].y) * ease
+          };
+        }
+        renderAll();
+        if (t < 1) animFrame = requestAnimationFrame(step);
+        else saveLocal();
+      };
+      animFrame = requestAnimationFrame(step);
+    }
+
+    function resizeCanvases() {
+      const dpr = window.devicePixelRatio || 1;
+      const w = stage.clientWidth;
+      const h = stage.clientHeight;
+      for (const c of [courtCanvas, overlayCanvas, drawCanvas]) {
+        c.width = Math.round(w * dpr);
+        c.height = Math.round(h * dpr);
+        const ctx = c.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      renderAll();
+    }
+
+    function drawCourt() {
+      const ctx = courtCanvas.getContext('2d');
+      const w = stage.clientWidth;
+      const h = stage.clientHeight;
+      const r = getCourtRect();
+
+      ctx.clearRect(0, 0, w, h);
+      ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--out-zone').trim();
+      ctx.fillRect(0, 0, w, h);
+
+      const woodGrad = ctx.createLinearGradient(r.x, r.y, r.x, r.y + r.h);
+      woodGrad.addColorStop(0, '#f5e6d8');
+      woodGrad.addColorStop(1, '#ebd5c3');
+      ctx.fillStyle = woodGrad;
+      ctx.fillRect(r.x, r.y, r.w, r.h);
+
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(r.x, r.y, r.w, r.h);
+
+      // 3 米線
+      ctx.lineWidth = 2;
+      if (state.viewMode === 'half') {
+        const atkY = r.netY + r.h * (3 / 9);
+        ctx.beginPath(); ctx.moveTo(r.x, atkY); ctx.lineTo(r.x + r.w, atkY); ctx.stroke();
+      } else {
+        const halfH = r.h * 0.5;
+        const atkTop = r.netY - halfH * (3 / 9);
+        const atkBot = r.netY + halfH * (3 / 9);
+        ctx.beginPath();
+        ctx.moveTo(r.x, atkTop); ctx.lineTo(r.x + r.w, atkTop);
+        ctx.moveTo(r.x, atkBot); ctx.lineTo(r.x + r.w, atkBot);
+        ctx.stroke();
+      }
+
+      // 球網
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(r.x - 16, r.netY);
+      ctx.lineTo(r.x + r.w + 16, r.netY);
+      ctx.stroke();
+
+      if (state.zoneNumbers) {
+        ctx.fillStyle = 'rgba(30, 41, 59, 0.28)';
+        ctx.font = '700 18px sans-serif';
+        ctx.textAlign = 'center';
+        for (let s = 1; s <= 6; s++) {
+          const p = normToStage(SLOT_COORDS[s].x, SLOT_COORDS[s].y);
+          ctx.fillText(String(s), p.x, p.y + 6);
+        }
+      }
+    }
+
+    function drawOverlay() {
+      const ctx = overlayCanvas.getContext('2d');
+      ctx.clearRect(0, 0, stage.clientWidth, stage.clientHeight);
+
+      // 合法活動區高亮（拖曳時）
+      if (state.rotationMode && state.zoneHint && draggingSlot) {
+        const b = getLegalBounds(draggingSlot);
+        const tl = normToStage(b.loX, b.loY);
+        const br = normToStage(b.hiX, b.hiY);
+        ctx.fillStyle = 'rgba(52, 211, 153, 0.18)';
+        ctx.strokeStyle = 'rgba(16, 185, 129, 0.85)';
+        ctx.lineWidth = 2;
+        ctx.fillRect(tl.x, tl.y, br.x - tl.x, br.y - tl.y);
+        ctx.strokeRect(tl.x, tl.y, br.x - tl.x, br.y - tl.y);
+      }
+
+      // S 最短跑位虛線
+      const sSlot = findSetterSlot();
+      if (state.sStartPos && state.positions[sSlot]) {
+        const a = normToStage(state.sStartPos.x, state.sStartPos.y);
+        const b = normToStage(state.positions[sSlot].x, state.positions[sSlot].y);
+        ctx.save();
+        ctx.setLineDash([7, 5]);
+        ctx.strokeStyle = '#2563eb';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+        ctx.restore();
+      }
+
+      // 球員棋子
+      for (let slot = 1; slot <= 6; slot++) {
+        const p = getSlotPlayer(slot);
+        const pos = normToStage(state.positions[slot].x, state.positions[slot].y);
+        const isSel = state.selectedSlot === slot;
+        const radius = draggingSlot === slot ? 26 : 22;
+
+        ctx.beginPath();
+        ctx.arc(pos.x, pos.y, radius, 0, Math.PI * 2);
+        ctx.fillStyle = p.role === 'S' ? '#1d4ed8' : p.role === 'L' ? '#0f766e' : '#111827';
+        ctx.fill();
+        ctx.lineWidth = isSel ? 3.5 : 2;
+        ctx.strokeStyle = isSel ? '#facc15' : '#ffffff';
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '700 12px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(p.role, pos.x, pos.y - 4);
+        ctx.font = '600 10px sans-serif';
+        ctx.fillText(`#${p.num} ${p.name.slice(0, 4)}`, pos.x, pos.y + 8);
+      }
+    }
+
+    function drawStrokes() {
+      const ctx = drawCanvas.getContext('2d');
+      ctx.clearRect(0, 0, stage.clientWidth, stage.clientHeight);
+      const all = currentStroke ? [...state.strokes, currentStroke] : state.strokes;
+      for (const st of all) {
+        if (!st.pts || st.pts.length < 2) continue;
+        const pts = st.pts.map(pt => normToStage(pt.x, pt.y));
+        ctx.save();
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 3;
+        if (st.tool === 'dash') ctx.setLineDash([8, 6]);
+        ctx.beginPath();
+        ctx.moveTo(pts[0].x, pts[0].y);
+        for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+        ctx.stroke();
+        if (st.tool === 'arrow') {
+          const last = pts[pts.length - 1];
+          const prev = pts[pts.length - 2];
+          const ang = Math.atan2(last.y - prev.y, last.x - prev.x);
+          ctx.setLineDash([]);
+          ctx.beginPath();
+          ctx.moveTo(last.x, last.y);
+          ctx.lineTo(last.x - 12 * Math.cos(ang - 0.5), last.y - 12 * Math.sin(ang - 0.5));
+          ctx.moveTo(last.x, last.y);
+          ctx.lineTo(last.x - 12 * Math.cos(ang + 0.5), last.y - 12 * Math.sin(ang + 0.5));
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+    }
+
+    function renderAll() {
+      drawCourt();
+      drawOverlay();
+      drawStrokes();
+      syncSidebarUI();
+    }
+
+    function hitTestSlot(px, py) {
+      for (let s = 6; s >= 1; s--) {
+        const pos = normToStage(state.positions[s].x, state.positions[s].y);
+        if (Math.hypot(px - pos.x, py - pos.y) <= 26) return s;
+      }
+      return null;
+    }
+
+    drawCanvas.addEventListener('pointerdown', (e) => {
+      const rect = stage.getBoundingClientRect();
+      const px = e.clientX - rect.left;
+      const py = e.clientY - rect.top;
+      drawCanvas.setPointerCapture(e.pointerId);
+
+      if (state.tool === 'move') {
+        const slot = hitTestSlot(px, py);
+        if (slot) {
+          state.selectedSlot = slot;
+          draggingSlot = slot;
+          const pos = normToStage(state.positions[slot].x, state.positions[slot].y);
+          dragOffset = { x: px - pos.x, y: py - pos.y };
+          renderAll();
+        }
+      } else {
+        const n = stageToNorm(px, py);
+        currentStroke = { tool: state.tool, pts: [n] };
+      }
+    });
+
+    drawCanvas.addEventListener('pointermove', (e) => {
+      const rect = stage.getBoundingClientRect();
+      const px = e.clientX - rect.left;
+      const py = e.clientY - rect.top;
+      if (draggingSlot) {
+        const n = stageToNorm(px - dragOffset.x, py - dragOffset.y);
+        const res = clampToLegal(draggingSlot, n);
+        state.positions[draggingSlot] = res.pos;
+        if (res.fault) showToast('輪轉規則：不可越過相鄰球員', false);
+        renderAll();
+      } else if (currentStroke) {
+        const n = stageToNorm(px, py);
+        if (state.tool === 'pen' || state.tool === 'dash') currentStroke.pts.push(n);
+        else currentStroke.pts = [currentStroke.pts[0], n];
+        drawStrokes();
+      }
+    });
+
+    function finishPointer() {
+      if (draggingSlot) {
+        draggingSlot = null;
+        saveLocal();
+        renderAll();
+      }
+      if (currentStroke) {
+        if (currentStroke.pts.length >= 2) state.strokes.push(currentStroke);
+        currentStroke = null;
+        saveLocal();
+        drawStrokes();
+      }
+    }
+    drawCanvas.addEventListener('pointerup', finishPointer);
+    drawCanvas.addEventListener('pointercancel', finishPointer);
+
+    function setViewMode(mode) {
+      state.viewMode = mode;
+      document.getElementById('viewHalfBtn').classList.toggle('active', mode === 'half');
+      document.getElementById('viewFullBtn').classList.toggle('active', mode === 'full');
+      renderAll();
+    }
+    function toggleRotationMode() {
+      state.rotationMode = !state.rotationMode;
+      document.getElementById('rotModeBtn').classList.toggle('active', state.rotationMode);
+      document.getElementById('rotModeBtn').textContent = `輪轉防越位: ${state.rotationMode ? '開' : '關'}`;
+      renderAll();
+    }
+    function toggleZoneHint() {
+      state.zoneHint = !state.zoneHint;
+      document.getElementById('zoneHintBtn').classList.toggle('active', state.zoneHint);
+      renderAll();
+    }
+    function toggleZoneNumbers() {
+      state.zoneNumbers = !state.zoneNumbers;
+      document.getElementById('zoneNumBtn').classList.toggle('active', state.zoneNumbers);
+      renderAll();
+    }
+    function setPhase(phase) {
+      state.phase = phase;
+      document.getElementById('phaseRecBtn').classList.toggle('active', phase === 'receive');
+      document.getElementById('phaseSrvBtn').classList.toggle('active', phase === 'serve');
+      renderAll();
+    }
+    function setDrawTool(tool) {
+      state.tool = tool;
+      for (const t of ['move', 'pen', 'arrow', 'dash']) {
+        document.getElementById(`tool${t[0].toUpperCase() + t.slice(1)}Btn`).classList.toggle('active', tool === t);
+      }
+    }
+    function rotateTeam(delta) {
+      state.rotation = (state.rotation + delta + 6) % 6;
+      state.sStartPos = null;
+      resetPositionsToRotation();
+      saveLocal();
+      renderAll();
+    }
+    function undoStroke() { state.strokes.pop(); saveLocal(); drawStrokes(); }
+    function clearStrokes() { state.strokes = []; saveLocal(); drawStrokes(); }
+
+    function syncSidebarUI() {
+      document.getElementById('rotLabel').textContent = `輪轉 R${state.rotation + 1}`;
+      document.getElementById('phaseLabel').textContent = state.phase === 'receive' ? '接發球' : '發球佈防';
+      document.getElementById('modeBadge').textContent = `${state.viewMode === 'half' ? '半場' : '全場'} · ${state.phase === 'receive' ? '接發球' : '發球佈防'}`;
+
+      const teamSel = document.getElementById('teamSelect');
+      teamSel.innerHTML = state.teams.map(t => `<option value="${t.id}" ${t.id === state.activeTeamId ? 'selected' : ''}>${t.name}</option>`).join('');
+
+      const team = getActiveTeam();
+      const list = document.getElementById('playerList');
+      list.innerHTML = '';
+      for (let s = 1; s <= 6; s++) {
+        const p = getSlotPlayer(s);
+        const row = document.createElement('div');
+        row.className = 'player-row';
+        row.innerHTML = `<span><span class="pos-pill">${p.role}</span> 格${s} · #${p.num} ${p.name}</span><button class="btn" onclick="selectSlot(${s})">選取</button>`;
+        list.appendChild(row);
+      }
+
+      const selPlayer = getSlotPlayer(state.selectedSlot);
+      document.getElementById('selectedSlotBadge').textContent = `格 ${state.selectedSlot}`;
+      document.getElementById('editName').value = selPlayer.name;
+      document.getElementById('editRole').value = selPlayer.role;
+      document.getElementById('editNum').value = selPlayer.num;
+    }
+
+    function selectSlot(s) { state.selectedSlot = s; renderAll(); }
+    function updateSelectedPlayer() {
+      const team = getActiveTeam();
+      const name = document.getElementById('editName').value;
+      const role = document.getElementById('editRole').value;
+      const num = document.getElementById('editNum').value;
+      if (state.liberoActiveSlot === state.selectedSlot) {
+        const l = team.roster.find(p => p.id === state.liberoId);
+        if (l) Object.assign(l, { name, role, num });
+      } else {
+        const p = team.roster[state.lineup[state.selectedSlot - 1]];
+        if (p) Object.assign(p, { name, role, num });
+      }
+      saveLocal();
+      renderAll();
+    }
+
+    function switchTeam(id) { state.activeTeamId = id; saveLocal(); renderAll(); }
+    function addTeam() {
+      const name = prompt('輸入新球隊名稱：', `球隊 ${state.teams.length + 1}`);
+      if (!name) return;
+      const id = `team_${Date.now()}`;
+      const base = createDefaultTeams()[0].roster.map(p => ({ ...p, name: `${name} ${p.role}` }));
+      state.teams.push({ id, name, roster: base });
+      state.activeTeamId = id;
+      saveLocal();
+      renderAll();
+    }
+    function renameTeam() {
+      const team = getActiveTeam();
+      const name = prompt('重新命名球隊：', team.name);
+      if (!name) return;
+      team.name = name;
+      saveLocal();
+      renderAll();
+    }
+    function deleteTeam() {
+      if (state.teams.length <= 1) return showToast('至少保留一隊');
+      state.teams = state.teams.filter(t => t.id !== state.activeTeamId);
+      state.activeTeamId = state.teams[0].id;
+      saveLocal();
+      renderAll();
+    }
+
+    function openBatchModal() {
+      const team = getActiveTeam();
+      const box = document.getElementById('batchRows');
+      box.innerHTML = team.roster.map((p, idx) => `
+        <div class="batch-grid">
+          <span class="badge">${idx < 6 ? `主力 ${idx + 1}` : p.id.toUpperCase()}</span>
+          <input data-idx="${idx}" data-k="name" value="${p.name}" />
+          <select data-idx="${idx}" data-k="role">
+            ${['S', 'OH', 'MB', 'OP', 'L'].map(r => `<option value="${r}" ${p.role === r ? 'selected' : ''}>${r}</option>`).join('')}
+          </select>
+          <input data-idx="${idx}" data-k="num" value="${p.num}" />
+        </div>
+      `).join('');
+      document.getElementById('batchModal').classList.add('open');
+    }
+    function closeBatchModal() { document.getElementById('batchModal').classList.remove('open'); }
+    function saveBatchRoster() {
+      const team = getActiveTeam();
+      document.querySelectorAll('#batchRows [data-idx]').forEach(el => {
+        const idx = Number(el.dataset.idx);
+        team.roster[idx][el.dataset.k] = el.value;
+      });
+      closeBatchModal();
+      saveLocal();
+      renderAll();
+    }
+
+    // 摺疊區（預設隱藏）
+    function setStorageDrawerOpen(open, persist = true) {
+      const btn = document.getElementById('vtStorageToggle');
+      const body = document.getElementById('vtStorageBody');
+      const caret = document.getElementById('vtStorageCaret');
+      btn.setAttribute('aria-expanded', String(open));
+      body.hidden = !open;
+      caret.textContent = open ? '▾' : '▸';
+      if (persist) localStorage.setItem(DRAWER_KEY, open ? '1' : '0');
+    }
+    function toggleStorageDrawer() {
+      const isOpen = document.getElementById('vtStorageToggle').getAttribute('aria-expanded') === 'true';
+      setStorageDrawerOpen(!isOpen, true);
+    }
+
+    // 儲存 / 匯出 / 雲端同步
+    function saveLocal() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        teams: state.teams,
+        activeTeamId: state.activeTeamId,
+        rotation: state.rotation,
+        positions: state.positions,
+        strokes: state.strokes
+      }));
+      document.getElementById('vtStorageStatus').textContent =
+        `已自動儲存於本機 (${new Date().toLocaleTimeString('en-GB', { hour12: false })})`;
+    }
+    function loadLocal() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+        if (raw && Array.isArray(raw.teams) && raw.teams.length) {
+          state.teams = raw.teams;
+          state.activeTeamId = raw.activeTeamId || raw.teams[0].id;
+          state.rotation = raw.rotation || 0;
+          state.positions = raw.positions || {};
+          state.strokes = raw.strokes || [];
+        }
+      } catch (_) {}
+      if (!state.positions[1]) resetPositionsToRotation();
+    }
+    function exportJson() {
+      const blob = new Blob([JSON.stringify({ teams: state.teams, activeTeamId: state.activeTeamId }, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'volleyball_tactics_teams.json';
+      a.click();
+    }
+    function importJson(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const data = JSON.parse(reader.result);
+          if (Array.isArray(data.teams) && data.teams.length) {
+            state.teams = data.teams;
+            state.activeTeamId = data.activeTeamId || data.teams[0].id;
+            saveLocal();
+            renderAll();
+            showToast('已匯入球隊名單', true);
+          }
+        } catch (_) { showToast('JSON 格式錯誤'); }
+      };
+      reader.readAsText(file);
+    }
+    function exportPng() {
+      const out = document.createElement('canvas');
+      out.width = courtCanvas.width;
+      out.height = courtCanvas.height;
+      const ctx = out.getContext('2d');
+      ctx.drawImage(courtCanvas, 0, 0);
+      ctx.drawImage(overlayCanvas, 0, 0);
+      ctx.drawImage(drawCanvas, 0, 0);
+      const a = document.createElement('a');
+      a.href = out.toDataURL('image/png');
+      a.download = 'volleyball_tactics.png';
+      a.click();
+    }
+    function saveGasUrl(val) { localStorage.setItem(GAS_KEY, (val || '').trim()); }
+    function getGasUrl() { return (localStorage.getItem(GAS_KEY) || DEFAULT_GAS_URL).trim(); }
+
+    async function syncAllToCloud() {
+      const url = getGasUrl();
+      if (!url) return showToast('請先填入 Google Apps Script /exec 網址');
+      try {
+        document.getElementById('vtStorageStatus').textContent = '正在同步到 Google Sheet...';
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'sync_all',
+            teams: state.teams.map(t => ({ teamId: t.id, teamName: t.name, payload: t }))
+          })
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        document.getElementById('vtStorageStatus').textContent = '已同步到 Google Sheet';
+        showToast('Google Sheet 同步完成', true);
+      } catch (err) {
+        document.getElementById('vtStorageStatus').textContent = `同步失敗：${err.message}`;
+        showToast('同步失敗');
+      }
+    }
+
+    let toastTimer = null;
+    function showToast(msg, ok = false) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.toggle('ok', ok);
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 2000);
+    }
+
+    window.addEventListener('resize', resizeCanvases);
+    document.addEventListener('DOMContentLoaded', () => {
+      loadLocal();
+      document.getElementById('gasUrlInput').value = getGasUrl();
+      setStorageDrawerOpen(localStorage.getItem(DRAWER_KEY) === '1', false);
+      setDrawTool('move');
+      resizeCanvases();
+    });
+  </script>
+</body>
+</html>
